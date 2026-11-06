@@ -27,13 +27,6 @@ const label = computed(() => {
 })
 const avatar = computed(() => useDiceBearAvatar(props.name).value)
 
-// Your own camera is mirrored, like a mirror; screens are letterboxed, never cropped
-const videoClass = computed(() => [
-  'absolute inset-0 size-full',
-  props.kind === 'screen' ? 'object-contain bg-black' : 'object-cover',
-  props.kind === 'camera' && props.isLocal ? '-scale-x-100' : ''
-].join(' '))
-
 const glowStyle = computed(() => ({
   transform: `scale(${1 + props.level * 1.4})`,
   opacity: Math.min(1, props.level * 2.5)
@@ -48,13 +41,12 @@ const overlayButton = 'bg-black/55 text-white hover:bg-black/75 backdrop-blur-sm
     class="group/tile relative size-full overflow-hidden rounded-xl bg-elevated ring transition-shadow duration-200"
     :class="speaking ? 'ring-2 ring-primary' : 'ring-default'"
   >
-    <VideoTrack
+    <BlurFillVideo
       v-if="showVideo"
       :track="track"
       :participant-identity="identity"
       :is-local="isLocal"
-      :clickable="false"
-      :class-name="videoClass"
+      :mirror="kind === 'camera' && isLocal"
     />
 
     <!-- Camera off: their avatar, glowing with their voice -->

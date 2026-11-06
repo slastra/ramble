@@ -51,12 +51,9 @@ const toggleMute = () => {
   <div class="fixed inset-0 bg-black flex items-center justify-center">
     <template v-if="hasStream">
       <!-- Video Stream -->
-      <VideoTrack
+      <BlurFillVideo
         :track="videoTrack"
         :participant-identity="OBS_STREAM_IDENTITY"
-        class="w-full h-full"
-        class-name="w-full h-full object-cover"
-        :clickable="false"
       />
 
       <!-- Audio Stream (rendered as a hidden <audio> element by VideoTrack) -->

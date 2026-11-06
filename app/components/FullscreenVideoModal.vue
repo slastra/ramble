@@ -61,14 +61,11 @@ const closeModal = () => {
         />
 
         <!-- Video content -->
-        <VideoTrack
+        <BlurFillVideo
           v-if="showVideo"
           :key="`fullscreen-${participantIdentity}-${trackType}`"
           :track="track"
           :participant-identity="participantIdentity"
-          :clickable="false"
-          :muted="false"
-          class="max-w-full max-h-full object-contain"
         />
 
         <!-- Video stats -->
