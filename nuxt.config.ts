@@ -20,6 +20,14 @@ export default defineNuxtConfig({
 
   css: ['~/assets/css/main.css'],
 
+  // Production runs on Bun (railpack.json), which can't load better-sqlite3;
+  // Nuxt Content picks its sqlite connector at build time.
+  content: {
+    experimental: {
+      sqliteConnector: 'bun'
+    }
+  },
+
   mdc: {
     highlight: {
       // noApiRoute: true
