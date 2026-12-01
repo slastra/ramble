@@ -156,13 +156,13 @@ pnpm run lint        # ESLint with auto-fix
 
 ## Deploying
 
-ramble.lastra.us runs on Coolify, built with nixpacks (`nixpacks.toml` pins Node 22 and pnpm 10). Pushing to `main` deploys. To build and run it locally:
+ramble.lastra.us runs on Dokploy, built with Railpack (`railpack.json` pins Bun 1.4.4; the app sets `NITRO_PRESET=bun` so Bun resolves jose and friends). Pushing to `main` deploys. To build and run it locally:
 ```bash
 pnpm run build
 node .output/server/index.mjs
 ```
 
-LiveKit runs as its own Coolify app; [docs/configuration.md](docs/configuration.md#production) covers its addresses and keys.
+LiveKit runs as its own Dokploy compose stack; [docs/configuration.md](docs/configuration.md#production) covers its addresses and keys.
 
 ## License
 

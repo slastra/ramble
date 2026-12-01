@@ -17,7 +17,7 @@ See `package.json` for exact versions.
 - **Video Layout**: Own dwindle tiling (`app/utils/tiling.ts` + `TilingLayout.vue`), no layout library
 - **Notifications**: Web Push (`web-push`, VAPID, service worker in `public/sw.js`) + optional ramble-daemon (native desktop)
 - **Package Manager**: pnpm (pinned via `packageManager`)
-- **Hosting**: Coolify (nixpacks); LiveKit runs as a separate Docker Compose stack
+- **Hosting**: Dokploy (Railpack, Bun); LiveKit runs as a separate Docker Compose stack
 
 ## Avatar system
 

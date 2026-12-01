@@ -36,7 +36,7 @@ livekit-server --dev
 
 ### Production
 
-Production LiveKit is its own Coolify app, built from the private repo `slastra/livekit`: one `docker-compose.yaml` with livekit-server, the WHIP ingress, and Valkey. It is separate from this app so a Ramble deploy never drops calls in progress.
+Production LiveKit is its own Dokploy compose stack, kept in the private repo `slastra/livekit`: one `docker-compose.yaml` with livekit-server, the WHIP ingress, and Valkey. It is separate from this app so a Ramble deploy never drops calls in progress.
 
 | Address | Serves |
 |---|---|
