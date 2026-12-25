@@ -16,9 +16,27 @@ export function useDeviceManagement() {
     return 'setSinkId' in testElement
   })
 
+  // List devices, asking for access only to the kinds this machine has. Asking for a
+  // camera and microphone together fails outright when either is missing, so someone
+  // without a camera would never be asked for their microphone.
+  async function listDevices(): Promise<MediaDeviceInfo[]> {
+    const present = await Room.getLocalDevices(undefined, false)
+    const hasCamera = present.some(d => d.kind === 'videoinput')
+    const hasMicrophone = present.some(d => d.kind === 'audioinput')
+    if (!hasCamera && !hasMicrophone) return present
+
+    try {
+      await Room.getLocalDevices(hasCamera && hasMicrophone ? undefined : hasCamera ? 'videoinput' : 'audioinput')
+    } catch (err) {
+      console.warn('[LiveKit] No access to camera or microphone:', err)
+    }
+    return Room.getLocalDevices(undefined, false)
+  }
+
   async function refreshDevices(): Promise<void> {
     try {
-      const devices = await Room.getLocalDevices()
+      // Until access is granted, browsers report devices with a blank id: nothing to choose
+      const devices = (await listDevices()).filter(d => d.deviceId)
 
       cameras.value = devices.filter(d => d.kind === 'videoinput')
       microphones.value = devices.filter(d => d.kind === 'audioinput')

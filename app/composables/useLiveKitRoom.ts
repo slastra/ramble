@@ -136,11 +136,38 @@ function safeParseMetadata(metadata: string | undefined, fallback: Record<string
   }
 }
 
+// Events after which something the room computeds read (connection state, participants,
+// their names, or what they publish) may have changed
+const ROOM_STATE_EVENTS = [
+  RoomEvent.ConnectionStateChanged,
+  RoomEvent.Connected,
+  RoomEvent.Disconnected,
+  RoomEvent.ParticipantConnected,
+  RoomEvent.ParticipantDisconnected,
+  RoomEvent.ParticipantNameChanged,
+  RoomEvent.ParticipantMetadataChanged,
+  RoomEvent.TrackPublished,
+  RoomEvent.TrackUnpublished,
+  RoomEvent.TrackSubscribed,
+  RoomEvent.TrackUnsubscribed,
+  RoomEvent.TrackMuted,
+  RoomEvent.TrackUnmuted,
+  RoomEvent.LocalTrackPublished,
+  RoomEvent.LocalTrackUnpublished
+] as const
+
 export function useLiveKitRoom(options: UseLiveKitRoomOptions): UseLiveKitRoomReturn {
   const config = useRuntimeConfig()
 
-  // Room instance
-  const room = ref<Room | null>(null)
+  // The Room is never made reactive: LiveKit structuredClones its own options, which
+  // throws on Vue proxies. Computeds that read room internals call trackRoom() instead,
+  // and ROOM_STATE_EVENTS bump the version when those internals change.
+  const room = shallowRef<Room | null>(null)
+  const roomVersion = ref(0)
+  const trackRoom = () => roomVersion.value
+  const touchRoom = () => {
+    roomVersion.value++
+  }
   const error = ref<Error | null>(null)
 
   // Connection state
@@ -177,19 +204,21 @@ export function useLiveKitRoom(options: UseLiveKitRoomOptions): UseLiveKitRoomRe
     if (!currentRoom) {
       throw new Error('Room not connected')
     }
-    return currentRoom as Room
+    return currentRoom
   }
 
   // Computed properties
-  const isConnected = computed(() =>
-    room.value?.state === 'connected'
-  )
+  const isConnected = computed(() => {
+    trackRoom()
+    return room.value?.state === ConnectionState.Connected
+  })
 
   const isConnecting = computed(() =>
     connectionState.value === ConnectionState.Connecting || connectionState.value === ConnectionState.Reconnecting
   )
 
   const localParticipant = computed((): LiveKitParticipant | null => {
+    trackRoom()
     if (!room.value?.localParticipant) return null
 
     const participant = room.value.localParticipant
@@ -209,6 +238,7 @@ export function useLiveKitRoom(options: UseLiveKitRoomOptions): UseLiveKitRoomRe
   })
 
   const remoteParticipants = computed((): LiveKitParticipant[] => {
+    trackRoom()
     if (!room.value) return []
 
     // Use our reactive participant list to trigger updates
@@ -243,6 +273,7 @@ export function useLiveKitRoom(options: UseLiveKitRoomOptions): UseLiveKitRoomRe
   // Count only real chat users (exclude bots, the OBS ingress stream, and
   // view-only /ingress participants) so bot interjection math isn't skewed.
   const participantCount = computed(() => {
+    trackRoom()
     const remoteRealCount = remoteParticipants.value
       .filter(p => !isHiddenFromChat(p.identity)).length
     const localIdentity = room.value?.localParticipant?.identity
@@ -283,6 +314,8 @@ export function useLiveKitRoom(options: UseLiveKitRoomOptions): UseLiveKitRoomRe
   }
 
   function attachRoomEventHandlers(roomInstance: Room) {
+    ROOM_STATE_EVENTS.forEach(event => roomInstance.on(event, touchRoom))
+
     roomInstance.on(RoomEvent.Connected, () => {
       connectionState.value = ConnectionState.Connected
       roomState.value = roomInstance.state
@@ -410,6 +443,7 @@ export function useLiveKitRoom(options: UseLiveKitRoomOptions): UseLiveKitRoomRe
 
   // Update local media state
   function updateLocalMediaState() {
+    touchRoom()
     if (!room.value?.localParticipant) return
 
     const participant = room.value.localParticipant
@@ -602,15 +636,15 @@ export function useLiveKitRoom(options: UseLiveKitRoomOptions): UseLiveKitRoomRe
   }
 
   async function switchCamera(deviceId: string): Promise<void> {
-    await deviceManagement.switchCamera(room.value as Room | null, deviceId)
+    await deviceManagement.switchCamera(room.value, deviceId)
   }
 
   async function switchMicrophone(deviceId: string): Promise<void> {
-    await deviceManagement.switchMicrophone(room.value as Room | null, deviceId, isMicrophoneEnabled.value)
+    await deviceManagement.switchMicrophone(room.value, deviceId, isMicrophoneEnabled.value)
   }
 
   async function switchSpeaker(deviceId: string): Promise<void> {
-    await deviceManagement.switchSpeaker(room.value as Room | null, deviceId)
+    await deviceManagement.switchSpeaker(room.value, deviceId)
   }
 
   // Track getters - delegate to participantTracking composable
@@ -659,7 +693,7 @@ export function useLiveKitRoom(options: UseLiveKitRoomOptions): UseLiveKitRoomRe
 
   return {
     // Room state
-    room: room as Ref<Room | null>,
+    room,
     roomName: options.roomName,
     isConnected,
     isConnecting,

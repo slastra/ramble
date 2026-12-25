@@ -26,6 +26,8 @@ export function useParticipantTracking() {
     source: string,
     action: 'add' | 'remove'
   ) {
+    // LiveKit objects stay raw: its internals break when reached through Vue proxies
+    markRaw(track)
     const currentTracks = participantTracks.value.get(participantIdentity) || {}
     // Always create a new object for Vue reactivity
     const newTracks = { ...currentTracks }
@@ -79,7 +81,7 @@ export function useParticipantTracking() {
       participantPublications.value.set(identity, new Map())
     }
     const pubMap = participantPublications.value.get(identity)!
-    pubMap.set(source, publication)
+    pubMap.set(source, markRaw(publication))
   }
 
   function getTracks(participantIdentity: string): ParticipantTracks {
