@@ -33,9 +33,9 @@ DiceBear 11 generates every avatar in the browser from the lowercased name:
 - **useLiveKitRoom**: Room connection, media tracks, participant management
 - **useLiveKitChat**: Chat messaging via data channels, typing indicators
 - **useLiveKitBots**: Bot mention/interjection detection, calls `/api/chat`
-- **useAudioLevelMonitoring**: Microphone levels, one shared AudioContext
+- **useAudioLevelMonitoring**: Microphone loudness and frequency bands, one shared AudioContext
 - **useDeviceManagement**: Camera/mic/speaker enumeration and `switchActiveDevice` wrapper
-- **useSpeakingLevel**: One tile's voice level, written straight to a CSS variable so it never re-renders
+- **useSpeakingLevel**: One tile's smoothed voice (loudness and bands), drawn straight to `VoiceVisual` without re-rendering
 - **useDecodeCheck**: Notices video that arrives but never decodes (see below)
 - **useEventEmitter**: Tiny generic pub-sub used inside the LiveKit composables
 

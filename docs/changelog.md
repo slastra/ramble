@@ -8,6 +8,7 @@ Notable changes to Ramble, newest first.
 - **Chat**: paste or drop files anywhere, real upload progress, an image viewer, "Not sent / Try again" on failed messages, an unread count on phones and in the tab title, and typing indicators that can't get stuck.
 - **Losing the room**: clear reasons (removed, joined elsewhere, connection lost) with a Rejoin button, instead of an endless "Joining…".
 - **Video**: bigger pictures in the tiling, a true fullscreen button, an avatar until the first frame arrives, and a prompt when the browser blocks sound.
+- **Who's talking**: ripples shaped by the voice around an avatar, waves along the bottom of a video, and live bars by the name.
 - **Sounds**: the volume and the sounds you pick are respected, and sending a message plays its sound.
 - **Downloads**: seeking in audio and video, SVG images, and `.jpeg` uploads that no longer 404.
 - **Lighter**: much less CPU for idle rooms and voice levels.

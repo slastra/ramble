@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import type { Voice } from '../composables/useAudioLevelMonitoring'
 import type { VideoTrackLike } from '../composables/useLiveKitRoom'
 
 const props = defineProps<{
@@ -33,8 +34,24 @@ const label = computed(() => {
 })
 const avatar = computed(() => useDiceBearAvatar(props.name).value)
 
-const glow = useTemplateRef<HTMLElement>('glow')
-const { speaking } = useSpeakingLevel(liveKitRoom, () => props.identity, () => props.kind === 'camera' && props.micOn, glow)
+// Their voice, drawn straight to these on every frame: ripples around the avatar or waves
+// over the video, a glowing edge, and bars by their name
+const visual = useTemplateRef<{ draw: (voice: Voice, delta: number) => boolean }>('visual')
+const edge = useTemplateRef<HTMLElement>('edge')
+const bars = useTemplateRef<HTMLElement>('bars')
+const hasVoice = computed(() => props.kind === 'camera' && props.micOn)
+const { speaking } = useSpeakingLevel(liveKitRoom, () => props.identity, () => hasVoice.value, (voice, delta) => {
+  if (edge.value) edge.value.style.opacity = voice.level.toFixed(2)
+  if (bars.value) {
+    // Neighboring bands share a bar; the middle ones carry most of a voice
+    const [a = 0, b = 0, c = 0, d = 0, e = 0, f = 0] = voice.bands
+    const heights = [(c + d) / 2, (a + b) / 2, (e + f) / 2]
+    heights.forEach((height, i) => {
+      (bars.value?.children[i] as HTMLElement).style.scale = `1 ${(0.25 + 0.75 * height).toFixed(2)}`
+    })
+  }
+  return visual.value?.draw(voice, delta) ?? false
+})
 
 const tile = useTemplateRef<HTMLElement>('tile')
 const hovered = useElementHover(tile)
@@ -55,7 +72,7 @@ const overlayButton = 'bg-black/55 text-white hover:bg-black/75 backdrop-blur-sm
   <div
     ref="tile"
     class="group/tile relative size-full overflow-hidden rounded-xl bg-elevated ring transition-shadow duration-200"
-    :class="speaking ? 'ring-2 ring-primary' : 'ring-default'"
+    :class="speaking ? 'ring-primary' : 'ring-default'"
   >
     <BlurFillVideo
       v-if="showVideo"
@@ -64,10 +81,10 @@ const overlayButton = 'bg-black/55 text-white hover:bg-black/75 backdrop-blur-sm
       @ready="hasPicture = true"
     />
 
-    <!-- No picture: their avatar, glowing with their voice -->
+    <!-- No picture: their avatar, rippling with their voice -->
     <div v-if="!showVideo || !hasPicture" class="absolute inset-0 grid place-items-center bg-elevated bg-linear-to-br from-elevated to-accented/60">
+      <VoiceVisual v-if="hasVoice" ref="visual" around="avatar" />
       <div class="relative">
-        <div ref="glow" class="glow absolute inset-0 rounded-full bg-primary/40 blur-xl" aria-hidden="true" />
         <UAvatar
           :src="avatar"
           :alt="name"
@@ -75,6 +92,15 @@ const overlayButton = 'bg-black/55 text-white hover:bg-black/75 backdrop-blur-sm
         />
       </div>
     </div>
+
+    <VoiceVisual v-else-if="hasVoice" ref="visual" around="video" />
+
+    <div
+      v-if="hasVoice"
+      ref="edge"
+      class="edge pointer-events-none absolute inset-0 rounded-xl opacity-0"
+      aria-hidden="true"
+    />
 
     <div
       v-if="failedCodec"
@@ -96,6 +122,15 @@ const overlayButton = 'bg-black/55 text-white hover:bg-black/75 backdrop-blur-sm
     <div class="absolute bottom-2 left-2 flex max-w-[calc(100%-3rem)] items-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium" :class="overlayButton">
       <UIcon v-if="kind === 'screen'" name="i-lucide-monitor" class="size-3.5 shrink-0" />
       <UIcon v-else-if="!micOn" name="i-lucide-mic-off" class="size-3.5 shrink-0 text-error" />
+      <span
+        v-else
+        ref="bars"
+        class="flex h-3 shrink-0 items-center gap-0.5 transition-colors duration-300"
+        :class="speaking ? 'text-primary' : 'text-white/60'"
+        aria-hidden="true"
+      >
+        <span v-for="bar in 3" :key="bar" class="h-full w-[3px] scale-y-20 rounded-full bg-current" />
+      </span>
       <span class="truncate">{{ label }}</span>
       <UTooltip v-if="poorConnection" text="Weak connection">
         <UIcon name="i-lucide-wifi-off" class="size-3.5 shrink-0 text-warning" aria-label="Weak connection" />
@@ -136,11 +171,12 @@ const overlayButton = 'bg-black/55 text-white hover:bg-black/75 backdrop-blur-sm
 </template>
 
 <style scoped>
-/* --level is the voice level, 0 to 1, set on every frame by useSpeakingLevel */
-.glow {
-  --level: 0;
-  opacity: min(1, var(--level) * 2.5);
-  transform: scale(calc(1 + var(--level) * 1.4));
-  will-change: transform, opacity;
+/* Opacity is their loudness, set on every frame */
+.edge {
+  /* Its own layer, so a new opacity doesn't redraw the blur */
+  will-change: opacity;
+  box-shadow:
+    inset 0 0 0 2px var(--ui-primary),
+    inset 0 0 36px 2px color-mix(in oklab, var(--ui-primary) 70%, transparent);
 }
 </style>

@@ -23,6 +23,7 @@ import type {
 } from 'livekit-client'
 
 import type { EventEmitter } from './useEventEmitter'
+import type { Voice } from './useAudioLevelMonitoring'
 
 export type VideoSource = 'camera' | 'screen_share'
 export type VideoTrackLike = RemoteVideoTrack | LocalVideoTrack
@@ -109,7 +110,7 @@ export interface UseLiveKitRoomReturn {
   getAudioTrack: (identity: string) => AudioTrackLike | undefined
   getScreenShareAudioTrack: (identity: string) => AudioTrackLike | undefined
   // Microphone loudness right now, 0..1. Not reactive: sample it from an animation frame
-  getAudioLevel: (identity: string) => number
+  getVoice: (identity: string) => Voice
 
   // Headers for our own API, renewing the token when it's about to expire
   authHeaders: () => Promise<Record<string, string>>
@@ -479,12 +480,13 @@ export function useLiveKitRoom(options: UseLiveKitRoomOptions): UseLiveKitRoomRe
   const getScreenShareAudioTrack = (identity: string) =>
     trackOf(identity, Track.Source.ScreenShareAudio) as AudioTrackLike | undefined
 
-  function getAudioLevel(identity: string): number {
+  function getVoice(identity: string): Voice {
     const participant = findParticipant(identity)
     const track = participant?.getTrackPublication(Track.Source.Microphone)?.track as AudioTrackLike | undefined
-    if (!participant || !track) return 0
+    const flat = (level: number): Voice => ({ level, bands: Array<number>(VOICE_BANDS).fill(level) })
+    if (!participant || !track) return flat(0)
     // LiveKit's own level is coarser and later, but needs no permission to measure
-    return audioMonitoring.measure(identity, track) ?? participant.audioLevel
+    return audioMonitoring.measure(identity, track) ?? flat(participant.audioLevel)
   }
 
   // Auto-connect if requested
@@ -549,7 +551,7 @@ export function useLiveKitRoom(options: UseLiveKitRoomOptions): UseLiveKitRoomRe
     getVideoTrack,
     getAudioTrack,
     getScreenShareAudioTrack,
-    getAudioLevel,
+    getVoice,
 
     // Auth
     authHeaders,

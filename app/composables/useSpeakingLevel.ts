@@ -1,38 +1,50 @@
+import { VOICE_BANDS } from './useAudioLevelMonitoring'
+import type { Voice } from './useAudioLevelMonitoring'
 import type { UseLiveKitRoomReturn } from './useLiveKitRoom'
 
-// Speaking ring hysteresis on the 0..1 audio level, so it doesn't flicker
+// Hysteresis on the raw 0..1 level, so `speaking` doesn't flicker
 const SPEAKING_ON = 0.04
 const SPEAKING_OFF = 0.02
-// Smoothing time constant: ~150ms reads as responsive without jitter
-const SMOOTHING_MS = 150
+// Quick to rise and slower to settle, the way a voice sounds
+const RISE_MS = 50
+const FALL_MS = 260
+// Conversational speech measures about 0.05 to 0.25; spread that over most of the range
+const toLoudness = (level: number) => Math.min(1, Math.sqrt(Math.max(0, level - 0.01) * 3))
 
 /**
- * One person's voice for their video tile. `speaking` drives the ring and only changes when
- * they start or stop. The smoothed level goes straight to `glow` as the CSS variable
- * `--level` (0..1), so animating it never re-renders the component.
+ * One person's voice for their video tile. `speaking` only changes when they start or stop.
+ * The smoothed voice goes to `draw` on each frame it changes, for writing straight to the
+ * DOM or a canvas, so animating it never re-renders the component. While `draw` returns true
+ * it keeps being called after they go quiet, to finish what's still moving.
  */
 export function useSpeakingLevel(
   liveKitRoom: UseLiveKitRoomReturn,
   identity: () => string,
   active: () => boolean,
-  glow: Readonly<Ref<HTMLElement | null>>
+  draw: (voice: Voice, delta: number) => boolean
 ) {
   const speaking = ref(false)
-  let level = 0
+  const silence = (): Voice => ({ level: 0, bands: Array<number>(VOICE_BANDS).fill(0) })
+  let voice = silence()
+  let settling = false
 
-  function draw(next: number) {
-    level = next
-    glow.value?.style.setProperty('--level', next.toFixed(3))
-  }
+  // Time-based, so the motion is the same at any frame rate
+  const ease = (from: number, to: number, delta: number) =>
+    from + (to - from) * (1 - Math.exp(-delta / (to > from ? RISE_MS : FALL_MS)))
 
   const loop = useRafFn(({ delta }) => {
-    const raw = liveKitRoom.getAudioLevel(identity())
-    if (raw > SPEAKING_ON) speaking.value = true
-    else if (raw < SPEAKING_OFF) speaking.value = false
+    const heard = liveKitRoom.getVoice(identity())
+    if (heard.level > SPEAKING_ON) speaking.value = true
+    else if (heard.level < SPEAKING_OFF) speaking.value = false
 
-    // Time-based smoothing keeps the motion steady when the tab is throttled
-    const next = level + (raw - level) * (1 - Math.exp(-delta / SMOOTHING_MS))
-    if (Math.abs(next - level) > 0.001) draw(next)
+    const loudness = toLoudness(heard.level)
+    if (loudness === 0 && voice.level === 0 && !settling) return
+    const level = ease(voice.level, loudness, delta)
+    // Settled at zero, so the loop can rest until they speak again
+    voice = level < 0.01 && loudness === 0
+      ? silence()
+      : { level, bands: voice.bands.map((band, i) => ease(band, (heard.bands[i] ?? 0) * loudness, delta)) }
+    settling = draw(voice, delta)
   }, { immediate: false })
 
   watch(active, (on) => {
@@ -41,7 +53,8 @@ export function useSpeakingLevel(
     } else {
       loop.pause()
       speaking.value = false
-      draw(0)
+      voice = silence()
+      draw(voice, 0)
     }
   }, { immediate: true })
 
