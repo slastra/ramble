@@ -26,7 +26,8 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 400, statusMessage: 'Invalid file path format' })
   }
 
-  const root = resolve(process.cwd(), process.env.FILE_STORAGE_MOUNT || './uploads')
+  // The folder nuxt-file-storage writes uploads to
+  const root = resolve(useRuntimeConfig().public.fileStorage.mount)
   const file = resolve(root, match[1])
   const info = file.startsWith(root + sep) ? await stat(file).catch(() => null) : null
   if (!info?.isFile()) {
