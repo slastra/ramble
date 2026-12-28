@@ -10,7 +10,7 @@ See `package.json` for exact versions.
 - **WebRTC**: LiveKit Client + Server SDK (SFU architecture)
 - **UI Library**: Nuxt UI v4
 - **Typography**: Nuxt Fonts (Google Fonts): Inter for UI, Geist Mono for code, Cherry Bomb One for branding
-- **Avatars**: DiceBear 10 (initial-face for people, bottts-neutral for bots)
+- **Avatars**: DiceBear 11 (initial-face for people, bottts-neutral for bots)
 - **AI Provider**: OpenRouter (DeepSeek V4.1 Flash by default, any OpenRouter model per bot)
 - **Real-time**: LiveKit data channels for messaging
 - **File Storage**: nuxt-file-storage with date-based directory structure
@@ -21,7 +21,7 @@ See `package.json` for exact versions.
 
 ## Avatar system
 
-DiceBear 10 generates every avatar in the browser from the lowercased name:
+DiceBear 11 generates every avatar in the browser from the lowercased name:
 - **People** get an `initial-face` (their initial as the mouth), **bots** a `bottts-neutral` robot face (rounded square rather than a circle)
 - **Consistent**: The same name always produces the same avatar; nothing is stored
 - **Lightweight**: Inline SVG data URIs, no network requests
@@ -33,9 +33,10 @@ DiceBear 10 generates every avatar in the browser from the lowercased name:
 - **useLiveKitRoom**: Room connection, media tracks, participant management
 - **useLiveKitChat**: Chat messaging via data channels, typing indicators
 - **useLiveKitBots**: Bot mention/interjection detection, calls `/api/chat`
-- **useAudioLevelMonitoring**: WebAudio analyser + RMS level calculation
+- **useAudioLevelMonitoring**: Microphone levels, one shared AudioContext
 - **useDeviceManagement**: Camera/mic/speaker enumeration and `switchActiveDevice` wrapper
-- **useParticipantTracking**: Track subscription state and remote participant lifecycle
+- **useSpeakingLevel**: One tile's voice level, written straight to a CSS variable so it never re-renders
+- **useDecodeCheck**: Notices video that arrives but never decodes (see below)
 - **useEventEmitter**: Tiny generic pub-sub used inside the LiveKit composables
 
 **User & UX:**
@@ -48,13 +49,21 @@ DiceBear 10 generates every avatar in the browser from the lowercased name:
 - **useDaemonSync**: Browser focus/visibility heartbeats to the optional ramble-daemon
 - **usePushNotifications**: Web Push subscribe/unsubscribe, per-device event choices, and notifications for a backgrounded tab
 
+## Video format
+
+Cameras and screens are published as AV1. Some browsers claim AV1 and then decode nothing (Firefox on Linux with an NVIDIA driver, for one), so:
+- `useDecodeCheck` watches for video that keeps arriving with no frames decoded, and the tile offers "Switch and rejoin"
+- That browser remembers the choice (`ramble-compatible-video` in localStorage) and says so in its participant metadata when it joins
+- Everyone else publishes VP8 while it's in the room (`matchVideoCodec` in `useLiveKitRoom`)
+
+LiveKit's own backup codec doesn't cover this: in our tests a viewer without AV1 waited for a VP8 copy that was never sent.
+
 ## Type organization
 
 - `/shared/types/` - Types shared between client and server
   - `chat.ts` - Chat message interfaces and conversion utilities
   - `ingress.ts` - WHIP ingress request/response interfaces
   - `index.ts` - Re-exports
-- `/shared/utils/` - Helpers used on both sides (`participants.ts` reserved identities, `messageContent.ts` attachment parsing)
+- `/shared/utils/` - Helpers used on both sides (`participants.ts` reserved identities, `messageContent.ts` attachment parsing, `fileTypes.ts` upload types and limits)
 - `/server/types/` - Server-only type definitions (`openrouter.ts`, `h3.d.ts` event context)
-- `/server/constants/` - Shared constants like file type definitions
 - `/server/utils/` - Server utilities: LiveKit client singleton, OpenRouter, bot context, message bus, `guards.ts` (rate limits, room checks)

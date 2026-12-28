@@ -60,7 +60,7 @@ Ramble is built with Nuxt 4 and LiveKit. People join with just a name, talk over
 - **Connection Status**: A dot on the logo (hover for details, including desktop-notification status)
 - **Who's Here**: Avatar stack in the chat header and an empty-room view that names who's around and offers one-click camera/screen share
 - **Responsive Design**: Mobile-friendly interface with Nuxt UI v4 components
-- **File Upload Modal**: Drag-and-drop or button-based file selection with progress tracking
+- **Attachments**: Paste, drop anywhere or pick files, with upload progress
 - **Rich Media Display**: Inline preview for images, video, and audio files
 - **Fullscreen Video**: Immersive fullscreen viewer with overlayed controls for video streams
 - **Video Quality Stats**: Real-time statistics overlay showing resolution, framerate, and bitrate
