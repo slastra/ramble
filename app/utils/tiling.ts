@@ -1,5 +1,6 @@
-// Dwindle tiling, as in Hyprland: the first tile takes `mainRatio` of the area, split
-// along its longer side; every following tile splits what's left in half the same way.
+// Dwindle tiling, as in Hyprland: the first tile takes `mainRatio` of the area, and every
+// following tile splits what's left in half. Hyprland splits the longer side; tiles here
+// hold widescreen video, so each split goes whichever way leaves the bigger picture.
 // Rects are fractions (0..1) of the container, so the layout scales with it.
 
 export interface TileFrame {
@@ -24,6 +25,9 @@ export interface DwindleResult {
   mainSplit?: { axis: 'x' | 'y', at: number, span: TileFrame }
 }
 
+// Halving a space wider than this side by side leaves a bigger 16:9 picture than stacking
+const VIDEO_ASPECT = 16 / 9
+
 /**
  * Lay out tiles in a container of the given aspect (width / height). The aspect decides
  * which way each split goes, so a tall container stacks and a wide one goes side by side.
@@ -40,7 +44,7 @@ export function dwindle(ids: string[], aspect: number, mainRatio: number): Dwind
     }
     const ratio = i === 0 ? mainRatio : 0.5
     // Compare real proportions: a 1x1 fraction of a 16:9 container is wide, not square
-    const splitSideways = rest.w * aspect >= rest.h
+    const splitSideways = rest.w * aspect >= rest.h * VIDEO_ASPECT
     if (splitSideways) {
       const cut = rest.w * ratio
       frames[id] = { x: rest.x, y: rest.y, w: cut, h: rest.h }

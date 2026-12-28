@@ -4,7 +4,8 @@ import {
   Track,
   VideoPresets,
   ConnectionState,
-  ConnectionQuality
+  ConnectionQuality,
+  DisconnectReason
 } from 'livekit-client'
 
 import type {
@@ -18,30 +19,21 @@ import type {
   LocalVideoTrack,
   RemoteAudioTrack,
   LocalAudioTrack,
-  Participant,
-  RemoteTrackPublication,
-  VideoQuality,
-  DisconnectReason
+  Participant
 } from 'livekit-client'
 
-import type { ParticipantTracks } from './useParticipantTracking'
 import type { EventEmitter } from './useEventEmitter'
+
+export type VideoSource = 'camera' | 'screen_share'
+export type VideoTrackLike = RemoteVideoTrack | LocalVideoTrack
+export type AudioTrackLike = RemoteAudioTrack | LocalAudioTrack
 
 // What the room composable re-emits, with each handler's arguments
 export interface LiveKitRoomEvents {
   connected: []
   disconnected: [reason?: DisconnectReason]
-  reconnecting: []
-  reconnected: []
   participantConnected: [participant: RemoteParticipant]
   participantDisconnected: [participant: RemoteParticipant]
-  trackSubscribed: [track: RemoteTrack, publication: TrackPublication, participant: RemoteParticipant]
-  trackUnsubscribed: [track: RemoteTrack, publication: TrackPublication, participant: RemoteParticipant]
-  trackMuted: [publication: TrackPublication, participant: Participant]
-  trackUnmuted: [publication: TrackPublication, participant: Participant]
-  localTrackPublished: [publication: TrackPublication, participant: LocalParticipant]
-  localTrackUnpublished: [publication: TrackPublication, participant: LocalParticipant]
-  connectionQualityChanged: [quality: ConnectionQuality, participant: Participant]
 }
 
 export interface UseLiveKitRoomOptions {
@@ -55,25 +47,25 @@ export interface UseLiveKitRoomOptions {
 
 export interface LiveKitParticipant {
   identity: string
-  name?: string
-  metadata?: Record<string, unknown>
+  name: string
   isCameraEnabled: boolean
   isMicrophoneEnabled: boolean
   isScreenShareEnabled: boolean
-  audioLevel: number
-  connectionQuality: 'excellent' | 'good' | 'poor' | 'unknown'
-  tracks: ParticipantTracks
+  // LiveKit rates their connection as poor or lost, which explains a frozen tile
+  hasPoorConnection: boolean
 }
 
 export interface UseLiveKitRoomReturn {
   // Room state
-  room: Ref<Room | null>
+  room: Readonly<ShallowRef<Room | null>>
   roomName: string
   isConnected: ComputedRef<boolean>
   isConnecting: ComputedRef<boolean>
-  connectionState: Ref<ConnectionState>
-  roomState: Ref<string>
-  error: Ref<Error | null>
+  error: Readonly<Ref<Error | null>>
+  // Why the room closed, when it wasn't us leaving
+  disconnectReason: Readonly<Ref<DisconnectReason | null>>
+  // The browser won't play anyone's audio until the page is clicked
+  isAudioBlocked: Readonly<Ref<boolean>>
 
   // Participants
   localParticipant: ComputedRef<LiveKitParticipant | null>
@@ -81,10 +73,9 @@ export interface UseLiveKitRoomReturn {
   participantCount: ComputedRef<number>
 
   // Local media state
-  isCameraEnabled: Ref<boolean>
-  isMicrophoneEnabled: Ref<boolean>
-  isScreenShareEnabled: Ref<boolean>
-  audioLevel: Ref<number>
+  isCameraEnabled: ComputedRef<boolean>
+  isMicrophoneEnabled: ComputedRef<boolean>
+  isScreenShareEnabled: ComputedRef<boolean>
 
   // Device management
   cameras: Ref<MediaDeviceInfo[]>
@@ -98,12 +89,14 @@ export interface UseLiveKitRoomReturn {
   // Methods
   connect: () => Promise<void>
   disconnect: () => Promise<void>
-  reconnect: () => Promise<void>
+  startAudio: () => Promise<void>
 
   // Media controls
   enableCamera: (enabled?: boolean) => Promise<void>
   enableMicrophone: (enabled?: boolean) => Promise<void>
   enableScreenShare: (enabled?: boolean) => Promise<void>
+  // True once the microphone has been on during this visit, even if it's muted now
+  hasUsedMicrophone: () => boolean
 
   // Device selection
   switchCamera: (deviceId: string) => Promise<void>
@@ -111,29 +104,19 @@ export interface UseLiveKitRoomReturn {
   switchSpeaker: (deviceId: string) => Promise<void>
   refreshDevices: () => Promise<void>
 
-  // Track management
-  getParticipantTracks: (participantIdentity: string) => ParticipantTracks
-  getVideoTrack: (participantIdentity: string, source?: 'camera' | 'screen_share') => RemoteVideoTrack | LocalVideoTrack | undefined
-  getAudioTrack: (participantIdentity: string) => RemoteAudioTrack | LocalAudioTrack | undefined
-  getScreenShareAudioTrack: (participantIdentity: string) => RemoteAudioTrack | LocalAudioTrack | undefined
-  getVideoPublication: (participantIdentity: string, source?: 'camera' | 'screen_share') => RemoteTrackPublication | undefined
-  setVideoQuality: (participantIdentity: string, quality: VideoQuality, source?: 'camera' | 'screen_share') => void
+  // Tracks
+  getVideoTrack: (identity: string, source?: VideoSource) => VideoTrackLike | undefined
+  getAudioTrack: (identity: string) => AudioTrackLike | undefined
+  getScreenShareAudioTrack: (identity: string) => AudioTrackLike | undefined
+  // Microphone loudness right now, 0..1. Not reactive: sample it from an animation frame
+  getAudioLevel: (identity: string) => number
 
-  // Auth
-  livekitToken: Readonly<Ref<string | null>>
+  // Headers for our own API, renewing the token when it's about to expire
+  authHeaders: () => Promise<Record<string, string>>
 
   // Events
   on: EventEmitter<LiveKitRoomEvents>['on']
   off: EventEmitter<LiveKitRoomEvents>['off']
-}
-
-function safeParseMetadata(metadata: string | undefined, fallback: Record<string, unknown>): Record<string, unknown> {
-  if (!metadata) return fallback
-  try {
-    return JSON.parse(metadata) as Record<string, unknown>
-  } catch {
-    return fallback
-  }
 }
 
 // Events after which something the room computeds read (connection state, participants,
@@ -153,8 +136,24 @@ const ROOM_STATE_EVENTS = [
   RoomEvent.TrackMuted,
   RoomEvent.TrackUnmuted,
   RoomEvent.LocalTrackPublished,
-  RoomEvent.LocalTrackUnpublished
+  RoomEvent.LocalTrackUnpublished,
+  RoomEvent.ConnectionQualityChanged
 ] as const
+
+// Renew our API token this long before it expires
+const TOKEN_MARGIN_MS = 60_000
+
+function tokenExpiry(token: string): number {
+  const payload = token.split('.')[1] ?? ''
+  const { exp } = JSON.parse(atob(payload.replace(/-/g, '+').replace(/_/g, '/'))) as { exp: number }
+  return exp * 1000
+}
+
+// Closing the browser's screen picker rejects like a denied permission. A block by the
+// operating system does too, but says so, and that one needs explaining.
+function isPickerDismissed(error: unknown): boolean {
+  return error instanceof DOMException && error.name === 'NotAllowedError' && !/system/i.test(error.message)
+}
 
 export function useLiveKitRoom(options: UseLiveKitRoomOptions): UseLiveKitRoomReturn {
   const config = useRuntimeConfig()
@@ -169,35 +168,14 @@ export function useLiveKitRoom(options: UseLiveKitRoomOptions): UseLiveKitRoomRe
     roomVersion.value++
   }
   const error = ref<Error | null>(null)
-
-  // Connection state
+  const disconnectReason = ref<DisconnectReason | null>(null)
+  const isAudioBlocked = ref(false)
   const connectionState = ref<ConnectionState>(ConnectionState.Disconnected)
-  const roomState = ref<string>('disconnected')
+  let token: string | null = null
 
-  // Auth token
-  const livekitToken = ref<string | null>(null)
-
-  // Local media state
-  const isCameraEnabled = ref(false)
-  const isMicrophoneEnabled = ref(false)
-  const isScreenShareEnabled = ref(false)
-  const audioLevel = ref(0)
-
-  // Composables for separated concerns
   const audioMonitoring = useAudioLevelMonitoring()
   const deviceManagement = useDeviceManagement()
-  const participantTracking = useParticipantTracking()
   const eventEmitter = useEventEmitter<LiveKitRoomEvents>()
-
-  // Connection quality state
-  const participantConnectionQuality = ref<Map<string, ConnectionQuality>>(new Map())
-
-  function clearParticipantState() {
-    participantTracking.clearAll()
-    participantConnectionQuality.value.clear()
-    audioMonitoring.clearAll()
-    audioLevel.value = 0
-  }
 
   function getRoomOrThrow(): Room {
     const currentRoom = room.value
@@ -207,84 +185,60 @@ export function useLiveKitRoom(options: UseLiveKitRoomOptions): UseLiveKitRoomRe
     return currentRoom
   }
 
-  // Computed properties
-  const isConnected = computed(() => {
+  function findParticipant(identity: string): Participant | undefined {
     trackRoom()
-    return room.value?.state === ConnectionState.Connected
-  })
+    const local = room.value?.localParticipant
+    return local?.identity === identity ? local : room.value?.remoteParticipants.get(identity)
+  }
+
+  function describe(participant: Participant): LiveKitParticipant {
+    return {
+      identity: participant.identity,
+      name: participant.name || participant.identity,
+      isCameraEnabled: participant.isCameraEnabled,
+      isMicrophoneEnabled: participant.isMicrophoneEnabled,
+      isScreenShareEnabled: participant.isScreenShareEnabled,
+      hasPoorConnection: participant.connectionQuality === ConnectionQuality.Poor
+        || participant.connectionQuality === ConnectionQuality.Lost
+    }
+  }
+
+  // Computed properties
+  const isConnected = computed(() => connectionState.value === ConnectionState.Connected)
 
   const isConnecting = computed(() =>
-    connectionState.value === ConnectionState.Connecting || connectionState.value === ConnectionState.Reconnecting
+    connectionState.value !== ConnectionState.Connected && connectionState.value !== ConnectionState.Disconnected
   )
 
   const localParticipant = computed((): LiveKitParticipant | null => {
     trackRoom()
-    if (!room.value?.localParticipant) return null
-
-    const participant = room.value.localParticipant
-    const tracks = participantTracking.getTracks(participant.identity)
-
-    return {
-      identity: participant.identity,
-      name: participant.name || options.participantName,
-      metadata: safeParseMetadata(participant.metadata, options.participantMetadata ?? {}),
-      isCameraEnabled: participant.isCameraEnabled,
-      isMicrophoneEnabled: participant.isMicrophoneEnabled,
-      isScreenShareEnabled: participant.isScreenShareEnabled,
-      audioLevel: audioLevel.value,
-      connectionQuality: 'excellent', // Local participant always has excellent quality
-      tracks
-    }
+    const participant = room.value?.localParticipant
+    // Before the join completes the participant exists without an identity
+    if (!participant) return null
+    return { ...describe(participant), name: participant.name || options.participantName }
   })
 
   const remoteParticipants = computed((): LiveKitParticipant[] => {
     trackRoom()
-    if (!room.value) return []
-
-    // Use our reactive participant list to trigger updates
-    const participantIds = Array.from(participantTracking.remoteParticipantIdentities.value)
-    return participantIds.map((identity) => {
-      const participant = room.value!.remoteParticipants.get(identity)
-      if (!participant) return null
-      const tracks = participantTracking.getTracks(participant.identity)
-      const quality = participantConnectionQuality.value.get(participant.identity)
-      const audioLevelValue = audioMonitoring.getLevel(participant.identity)
-
-      // Map LiveKit ConnectionQuality to our interface
-      let connectionQuality: 'excellent' | 'good' | 'poor' | 'unknown' = 'unknown'
-      if (quality === ConnectionQuality.Excellent) connectionQuality = 'excellent'
-      else if (quality === ConnectionQuality.Good) connectionQuality = 'good'
-      else if (quality === ConnectionQuality.Poor) connectionQuality = 'poor'
-
-      return {
-        identity: participant.identity,
-        name: participant.name || participant.identity,
-        metadata: safeParseMetadata(participant.metadata, {}),
-        isCameraEnabled: participant.isCameraEnabled,
-        isMicrophoneEnabled: participant.isMicrophoneEnabled,
-        isScreenShareEnabled: participant.isScreenShareEnabled,
-        audioLevel: audioLevelValue,
-        connectionQuality,
-        tracks
-      }
-    }).filter(Boolean) as LiveKitParticipant[]
+    return room.value ? Array.from(room.value.remoteParticipants.values(), describe) : []
   })
 
   // Count only real chat users (exclude bots, the OBS ingress stream, and
   // view-only /ingress participants) so bot interjection math isn't skewed.
   const participantCount = computed(() => {
-    trackRoom()
-    const remoteRealCount = remoteParticipants.value
-      .filter(p => !isHiddenFromChat(p.identity)).length
-    const localIdentity = room.value?.localParticipant?.identity
-    const localCount = localIdentity && !isHiddenFromChat(localIdentity) ? 1 : 0
-    return remoteRealCount + localCount
+    const everyone = localParticipant.value ? [localParticipant.value, ...remoteParticipants.value] : remoteParticipants.value
+    return everyone.filter(p => !isHiddenFromChat(p.identity)).length
   })
+
+  const isCameraEnabled = computed(() => localParticipant.value?.isCameraEnabled ?? false)
+  const isMicrophoneEnabled = computed(() => localParticipant.value?.isMicrophoneEnabled ?? false)
+  const isScreenShareEnabled = computed(() => localParticipant.value?.isScreenShareEnabled ?? false)
 
   // Initialize room
   function initializeRoom(): Room {
     const newRoom = new Room({
-      adaptiveStream: options.adaptiveStream ?? true,
+      // Fetch video at the size it's shown, counting display scaling so shared text stays crisp
+      adaptiveStream: (options.adaptiveStream ?? true) && { pixelDensity: 'screen' },
       dynacast: true,
       disconnectOnPageLeave: false,
       publishDefaults: {
@@ -293,9 +247,10 @@ export function useLiveKitRoom(options: UseLiveKitRoomOptions): UseLiveKitRoomRe
         // Use single high-quality screen share layer - no simulcast to force maximum quality
         screenShareEncoding: {
           maxBitrate: 12_000_000, // 12 Mbps for 60fps screen sharing
-          maxFramerate: 60
+          maxFramerate: 60,
+          priority: 'high'
         },
-        videoCodec: 'av1', // AV1 provides best compression efficiency
+        videoCodec: 'av1', // Best compression; matchVideoCodec drops to VP8 when someone needs it
         audioPreset: {
           maxBitrate: 20_000,
           priority: 'high'
@@ -316,367 +271,220 @@ export function useLiveKitRoom(options: UseLiveKitRoomOptions): UseLiveKitRoomRe
   function attachRoomEventHandlers(roomInstance: Room) {
     ROOM_STATE_EVENTS.forEach(event => roomInstance.on(event, touchRoom))
 
+    roomInstance.on(RoomEvent.ConnectionStateChanged, (state) => {
+      connectionState.value = state
+    })
+
     roomInstance.on(RoomEvent.Connected, () => {
-      connectionState.value = ConnectionState.Connected
-      roomState.value = roomInstance.state
       error.value = null
+      disconnectReason.value = null
       eventEmitter.emit('connected')
     })
 
     roomInstance.on(RoomEvent.Disconnected, (reason) => {
-      connectionState.value = ConnectionState.Disconnected
-      roomState.value = roomInstance.state
-      clearParticipantState()
+      if (reason !== DisconnectReason.CLIENT_INITIATED) {
+        disconnectReason.value = reason ?? DisconnectReason.UNKNOWN_REASON
+      }
+      audioMonitoring.clearAll()
       eventEmitter.emit('disconnected', reason)
     })
 
-    roomInstance.on(RoomEvent.Reconnecting, () => {
-      connectionState.value = ConnectionState.Reconnecting
-      eventEmitter.emit('reconnecting')
-    })
-
-    roomInstance.on(RoomEvent.Reconnected, () => {
-      connectionState.value = ConnectionState.Connected
-      roomState.value = roomInstance.state
-      error.value = null
-      eventEmitter.emit('reconnected')
-    })
-
     roomInstance.on(RoomEvent.ParticipantConnected, (participant: RemoteParticipant) => {
-      participantTracking.addParticipant(participant.identity)
+      queueVideoCodecCheck(roomInstance)
       eventEmitter.emit('participantConnected', participant)
     })
 
+    // Someone rejoining quickly under the same name shows up as a metadata change, not a join
+    roomInstance.on(RoomEvent.ParticipantMetadataChanged, () => queueVideoCodecCheck(roomInstance))
+
     roomInstance.on(RoomEvent.ParticipantDisconnected, (participant: RemoteParticipant) => {
-      participantTracking.removeParticipant(participant.identity)
-      participantConnectionQuality.value.delete(participant.identity)
-      audioMonitoring.cleanupAnalyser(participant.identity)
+      audioMonitoring.release(participant.identity)
       eventEmitter.emit('participantDisconnected', participant)
     })
 
-    roomInstance.on(RoomEvent.TrackSubscribed, (track: RemoteTrack, publication: TrackPublication, participant: RemoteParticipant) => {
-      participantTracking.updateTracks(participant.identity, track, publication.source, 'add')
+    const releaseMeter = (publication: TrackPublication, participant: Participant) => {
+      if (publication.source === Track.Source.Microphone) audioMonitoring.release(participant.identity)
+    }
+    roomInstance.on(RoomEvent.TrackUnsubscribed, (_track: RemoteTrack, publication: TrackPublication, participant: RemoteParticipant) =>
+      releaseMeter(publication, participant))
+    roomInstance.on(RoomEvent.LocalTrackUnpublished, (publication: TrackPublication, participant: LocalParticipant) =>
+      releaseMeter(publication, participant))
 
-      if (publication.kind === Track.Kind.Video) {
-        participantTracking.addPublication(participant.identity, publication as RemoteTrackPublication, publication.source)
-      }
-
-      audioMonitoring.setupMonitoring(track, participant.identity)
-      eventEmitter.emit('trackSubscribed', track, publication, participant)
-    })
-
-    roomInstance.on(RoomEvent.TrackMuted, (publication: TrackPublication, participant: Participant) => {
-      if (publication.kind === Track.Kind.Video && publication.track && publication.source === Track.Source.Camera) {
-        participantTracking.updateTracks(participant.identity, publication.track as RemoteTrack | LocalVideoTrack, publication.source, 'remove')
-      } else if (publication.kind === Track.Kind.Audio && publication.track) {
-        participantTracking.updateTracks(participant.identity, publication.track as RemoteTrack | LocalAudioTrack, publication.source, 'add')
-      }
-      eventEmitter.emit('trackMuted', publication, participant)
-    })
-
-    roomInstance.on(RoomEvent.TrackUnmuted, (publication: TrackPublication, participant: Participant) => {
-      if (publication.kind === Track.Kind.Video && publication.track && publication.source === Track.Source.Camera) {
-        participantTracking.updateTracks(participant.identity, publication.track as RemoteTrack | LocalVideoTrack, publication.source, 'add')
-        if (participant === roomInstance.localParticipant) {
-          audioMonitoring.setupMonitoring(publication.track as LocalVideoTrack, participant.identity)
-        }
-      } else if (publication.kind === Track.Kind.Audio && publication.track) {
-        participantTracking.updateTracks(participant.identity, publication.track as RemoteTrack | LocalAudioTrack, publication.source, 'add')
-      }
-      eventEmitter.emit('trackUnmuted', publication, participant)
-    })
-
-    roomInstance.on(RoomEvent.TrackUnsubscribed, (track: RemoteTrack, publication: TrackPublication, participant: RemoteParticipant) => {
-      participantTracking.updateTracks(participant.identity, track, publication.source, 'remove')
-      if (track.kind === Track.Kind.Audio) {
-        audioMonitoring.cleanupAnalyser(participant.identity)
-      }
-      eventEmitter.emit('trackUnsubscribed', track, publication, participant)
-    })
-
-    roomInstance.on(RoomEvent.LocalTrackPublished, (publication: TrackPublication, participant: LocalParticipant) => {
-      if (publication.track) {
-        participantTracking.updateTracks(participant.identity, publication.track as LocalAudioTrack | LocalVideoTrack, publication.source, 'add')
-        audioMonitoring.setupMonitoring(publication.track as LocalAudioTrack | LocalVideoTrack, participant.identity)
-      }
-      updateLocalMediaState()
-      eventEmitter.emit('localTrackPublished', publication, participant)
-    })
-
-    roomInstance.on(RoomEvent.LocalTrackUnpublished, (publication: TrackPublication, participant: LocalParticipant) => {
-      if (publication.track) {
-        participantTracking.updateTracks(participant.identity, publication.track as LocalAudioTrack | LocalVideoTrack, publication.source, 'remove')
-        if (publication.track.kind === Track.Kind.Audio) {
-          audioMonitoring.cleanupAnalyser(participant.identity)
-        }
-      }
-      updateLocalMediaState()
-      eventEmitter.emit('localTrackUnpublished', publication, participant)
-    })
-
-    roomInstance.on(RoomEvent.ConnectionQualityChanged, (quality: ConnectionQuality, participant: Participant) => {
-      participantConnectionQuality.value.set(participant.identity, quality)
-      eventEmitter.emit('connectionQualityChanged', quality, participant)
-    })
-
-    roomInstance.on(RoomEvent.ActiveSpeakersChanged, (speakers: Participant[]) => {
-      // Reset all levels
-      const currentLevels = audioMonitoring.audioLevels.value
-      currentLevels.forEach((_, identity) => {
-        audioMonitoring.setLevel(identity, 0)
-      })
-
-      speakers.forEach((speaker) => {
-        const level = Math.round((speaker.audioLevel ?? 0) * 100)
-        audioMonitoring.setLevel(speaker.identity, level)
-
-        if (speaker.identity === roomInstance.localParticipant.identity) {
-          audioLevel.value = level
-        }
-      })
-
-      if (speakers.length === 0 && roomInstance.localParticipant) {
-        audioLevel.value = 0
-      }
+    roomInstance.on(RoomEvent.AudioPlaybackStatusChanged, () => {
+      isAudioBlocked.value = !roomInstance.canPlaybackAudio
     })
   }
 
-  // Update local media state
-  function updateLocalMediaState() {
-    touchRoom()
-    if (!room.value?.localParticipant) return
+  // One at a time, so two events close together can't republish the same track twice
+  let videoCodecCheck: Promise<void> = Promise.resolve()
+  function queueVideoCodecCheck(currentRoom: Room): void {
+    videoCodecCheck = videoCodecCheck
+      .then(() => matchVideoCodec(currentRoom))
+      .catch(err => console.error('[LiveKit] Failed to change video format:', err))
+  }
 
-    const participant = room.value.localParticipant
-    isCameraEnabled.value = participant.isCameraEnabled
-    isMicrophoneEnabled.value = participant.isMicrophoneEnabled
-    isScreenShareEnabled.value = participant.isScreenShareEnabled
+  // Publish AV1 unless someone here can't play it, moving anything we're already sending.
+  // When they leave, what's running stays as it is; the next share or camera is AV1 again.
+  async function matchVideoCodec(currentRoom: Room): Promise<void> {
+    const needsVp8 = [...currentRoom.remoteParticipants.values()].some(p => wantsCompatibleVideo(p.metadata))
+    currentRoom.options.publishDefaults = { ...currentRoom.options.publishDefaults, videoCodec: needsVp8 ? 'vp8' : 'av1' }
+    if (!needsVp8) return
+
+    const { localParticipant } = currentRoom
+    for (const { track, options: published } of [...localParticipant.videoTrackPublications.values()]) {
+      if (!track || published?.videoCodec === 'vp8') continue
+      await localParticipant.unpublishTrack(track, false)
+      await localParticipant.publishTrack(track, { source: track.source })
+    }
+  }
+
+  async function fetchToken(): Promise<string> {
+    const response = await $fetch('/api/livekit-token', {
+      method: 'POST',
+      body: {
+        roomName: options.roomName,
+        participantName: options.participantName,
+        participantMetadata: { ...options.participantMetadata, compatibleVideo: prefersCompatibleVideo() || undefined }
+      }
+    })
+    token = response.token
+    return response.token
+  }
+
+  // Tokens last ten minutes. LiveKit renews its own over the connection, but our API
+  // needs a current one too, so calls late in a visit fetch a fresh token first.
+  let renewal: Promise<string> | null = null
+  async function authHeaders(): Promise<Record<string, string>> {
+    if (!token) return {}
+    let current = token
+    if (tokenExpiry(current) - Date.now() < TOKEN_MARGIN_MS) {
+      renewal ??= fetchToken().finally(() => {
+        renewal = null
+      })
+      current = await renewal
+    }
+    return { Authorization: `Bearer ${current}` }
   }
 
   // Connection methods
   async function connect(): Promise<void> {
     try {
       error.value = null
+      disconnectReason.value = null
       connectionState.value = ConnectionState.Connecting
 
-      // Generate token
-      const tokenResponse = await $fetch('/api/livekit-token', {
-        method: 'POST',
-        body: {
-          roomName: options.roomName,
-          participantName: options.participantName,
-          participantMetadata: options.participantMetadata
-        }
-      })
+      const joinToken = await fetchToken()
+      room.value ??= initializeRoom()
+      await room.value.connect(options.serverUrl || config.public.livekitUrl, joinToken)
+      await matchVideoCodec(room.value)
 
-      // Initialize room if not already done
-      if (!room.value) {
-        room.value = initializeRoom()
-      }
-
-      // Store token for authenticated API calls
-      livekitToken.value = tokenResponse.token
-
-      // Connect to room
-      const serverUrl = options.serverUrl || config.public.livekitUrl
-      await room.value.connect(serverUrl, tokenResponse.token)
-
-      // Initialize participant list with existing participants and their tracks
-      room.value.remoteParticipants.forEach((participant) => {
-        participantTracking.addParticipant(participant.identity)
-
-        // Add already-subscribed tracks for this participant
-        participant.trackPublications.forEach((publication) => {
-          if (publication.track && publication.isSubscribed) {
-            participantTracking.updateTracks(
-              participant.identity,
-              publication.track as RemoteTrack,
-              publication.source,
-              'add'
-            )
-
-            // Add video publications for quality control
-            if (publication.kind === Track.Kind.Video) {
-              participantTracking.addPublication(
-                participant.identity,
-                publication as RemoteTrackPublication,
-                publication.source
-              )
-            }
-          }
-        })
-      })
-
-      // Refresh devices after connection
       await deviceManagement.refreshDevices()
     } catch (err) {
       console.error('[LiveKit] Connection failed:', err)
       error.value = err as Error
       connectionState.value = ConnectionState.Disconnected
-      roomState.value = 'disconnected'
       room.value = null
-      clearParticipantState()
+      audioMonitoring.clearAll()
       throw err
     }
   }
 
   async function disconnect(): Promise<void> {
-    if (room.value) {
-      await room.value.disconnect()
-      room.value = null
-    }
-    livekitToken.value = null
-    clearParticipantState()
-    roomState.value = 'disconnected'
+    const current = room.value
+    room.value = null
+    token = null
+    await current?.disconnect()
+    audioMonitoring.clearAll()
     connectionState.value = ConnectionState.Disconnected
   }
 
-  async function reconnect(): Promise<void> {
-    await disconnect()
-    await connect()
+  // Must run from a click: that's what lets the browser play audio
+  async function startAudio(): Promise<void> {
+    await room.value?.startAudio()
   }
 
   // Media control methods
-  async function enableCamera(enabled = true, enableMicWithCamera = true): Promise<void> {
-    const currentRoom = getRoomOrThrow()
-
-    if (enabled) {
-      const options: VideoCaptureOptions = {
-        resolution: VideoPresets.h720.resolution,
-        deviceId: deviceManagement.selectedCamera.value || undefined
-      }
-      await currentRoom.localParticipant.setCameraEnabled(true, options)
-
-      // Automatically enable microphone with camera for unified video call experience
-      if (enableMicWithCamera && !isMicrophoneEnabled.value) {
-        await enableMicrophone(true)
-      }
-    } else {
-      await currentRoom.localParticipant.setCameraEnabled(false)
+  async function enableCamera(enabled = true): Promise<void> {
+    const capture: VideoCaptureOptions = {
+      resolution: VideoPresets.h720.resolution,
+      deviceId: deviceManagement.selectedCamera.value || undefined
     }
-
-    updateLocalMediaState()
+    await getRoomOrThrow().localParticipant.setCameraEnabled(enabled, enabled ? capture : undefined)
   }
 
   async function enableMicrophone(enabled = true): Promise<void> {
-    const currentRoom = getRoomOrThrow()
-
-    if (enabled) {
-      const options: AudioCaptureOptions = {
-        deviceId: deviceManagement.selectedMicrophone.value || undefined
-      }
-      await currentRoom.localParticipant.setMicrophoneEnabled(true, options)
-    } else {
-      await currentRoom.localParticipant.setMicrophoneEnabled(false)
+    const capture: AudioCaptureOptions = {
+      deviceId: deviceManagement.selectedMicrophone.value || undefined
     }
-
-    updateLocalMediaState()
+    await getRoomOrThrow().localParticipant.setMicrophoneEnabled(enabled, enabled ? capture : undefined)
   }
 
+  const hasUsedMicrophone = () =>
+    !!room.value?.localParticipant.getTrackPublication(Track.Source.Microphone)
+
   async function enableScreenShare(enabled = true): Promise<void> {
-    const currentRoom = getRoomOrThrow()
-    const localParticipant = currentRoom.localParticipant
-
-    if (enabled) {
-      // Try multiple approaches to bypass 30fps browser limits
-      try {
-        // Approach 1: Use createScreenTracks with more explicit constraints
-        const tracks = await localParticipant.createScreenTracks({
-          audio: true,
-          resolution: {
-            width: 1920,
-            height: 1080,
-            frameRate: 60 // Explicit 60fps request
-          },
-          video: {
-            displaySurface: 'monitor' // Request full monitor capture for potentially higher fps
-          },
-          contentHint: 'motion',
-          // Try to bypass browser throttling
-          selfBrowserSurface: 'exclude'
-        })
-
-        // Publish tracks with explicit high-performance encoding
-        await Promise.all(tracks.map((track) => {
-          if (track.kind === 'video') {
-            return localParticipant.publishTrack(track, {
-              videoEncoding: {
-                maxBitrate: 12_000_000,
-                maxFramerate: 60,
-                priority: 'high'
-              }
-            })
-          } else {
-            // Audio track - use default settings
-            return localParticipant.publishTrack(track)
-          }
-        }))
-      } catch {
-        // Fallback to original method
-        await localParticipant.setScreenShareEnabled(true, {
-          audio: true,
-          resolution: {
-            width: 1920,
-            height: 1080,
-            frameRate: 60
-          },
-          video: true,
-          contentHint: 'motion'
-        })
-      }
-    } else {
+    const { localParticipant } = getRoomOrThrow()
+    if (!enabled) {
       await localParticipant.setScreenShareEnabled(false)
+      return
     }
 
-    updateLocalMediaState()
+    const capture = (audio: boolean) => localParticipant.createScreenTracks({
+      audio,
+      resolution: { width: 1920, height: 1080, frameRate: 60 },
+      // Whole-screen capture isn't throttled the way a background tab is
+      video: { displaySurface: 'monitor' },
+      contentHint: 'motion',
+      selfBrowserSurface: 'exclude'
+    })
+
+    let tracks
+    try {
+      tracks = await capture(true)
+    } catch (err) {
+      if (isPickerDismissed(err)) return
+      // Some systems can't capture sound with the screen; share the picture alone
+      try {
+        tracks = await capture(false)
+      } catch (retryError) {
+        if (isPickerDismissed(retryError)) return
+        throw err
+      }
+    }
+
+    try {
+      await Promise.all(tracks.map(track => localParticipant.publishTrack(track)))
+    } catch (err) {
+      // Don't leave the browser's "sharing your screen" bar up for a share nobody gets
+      await localParticipant.unpublishTracks(tracks)
+      tracks.forEach(track => track.stop())
+      throw err
+    }
   }
 
   // Device management - delegate to deviceManagement composable
-  async function refreshDevices(): Promise<void> {
-    await deviceManagement.refreshDevices()
-  }
+  const switchCamera = (deviceId: string) => deviceManagement.switchCamera(room.value, deviceId)
+  const switchMicrophone = (deviceId: string) =>
+    deviceManagement.switchMicrophone(room.value, deviceId, isMicrophoneEnabled.value)
+  const switchSpeaker = (deviceId: string) => deviceManagement.switchSpeaker(room.value, deviceId)
 
-  async function switchCamera(deviceId: string): Promise<void> {
-    await deviceManagement.switchCamera(room.value, deviceId)
-  }
+  // Tracks, read straight from LiveKit; ROOM_STATE_EVENTS keep callers up to date
+  const trackOf = (identity: string, source: Track.Source) =>
+    findParticipant(identity)?.getTrackPublication(source)?.track
 
-  async function switchMicrophone(deviceId: string): Promise<void> {
-    await deviceManagement.switchMicrophone(room.value, deviceId, isMicrophoneEnabled.value)
-  }
+  const getVideoTrack = (identity: string, source: VideoSource = 'camera') =>
+    trackOf(identity, source === 'camera' ? Track.Source.Camera : Track.Source.ScreenShare) as VideoTrackLike | undefined
+  const getAudioTrack = (identity: string) =>
+    trackOf(identity, Track.Source.Microphone) as AudioTrackLike | undefined
+  const getScreenShareAudioTrack = (identity: string) =>
+    trackOf(identity, Track.Source.ScreenShareAudio) as AudioTrackLike | undefined
 
-  async function switchSpeaker(deviceId: string): Promise<void> {
-    await deviceManagement.switchSpeaker(room.value, deviceId)
-  }
-
-  // Track getters - delegate to participantTracking composable
-  function getParticipantTracks(participantIdentity: string): ParticipantTracks {
-    return participantTracking.getTracks(participantIdentity)
-  }
-
-  function getVideoTrack(participantIdentity: string, source: 'camera' | 'screen_share' = 'camera'): RemoteVideoTrack | LocalVideoTrack | undefined {
-    return participantTracking.getVideoTrack(participantIdentity, source)
-  }
-
-  function getAudioTrack(participantIdentity: string): RemoteAudioTrack | LocalAudioTrack | undefined {
-    return participantTracking.getAudioTrack(participantIdentity)
-  }
-
-  function getScreenShareAudioTrack(participantIdentity: string): RemoteAudioTrack | LocalAudioTrack | undefined {
-    return participantTracking.getScreenShareAudioTrack(participantIdentity)
-  }
-
-  function getVideoPublication(participantIdentity: string, source: 'camera' | 'screen_share' = 'camera'): RemoteTrackPublication | undefined {
-    return participantTracking.getVideoPublication(participantIdentity, source)
-  }
-
-  function setVideoQuality(participantIdentity: string, quality: VideoQuality, source: 'camera' | 'screen_share' = 'camera'): void {
-    const publication = getVideoPublication(participantIdentity, source)
-    if (publication && 'setVideoQuality' in publication) {
-      try {
-        publication.setVideoQuality(quality)
-      } catch {
-        // Failed to set quality - ignore
-      }
-    }
+  function getAudioLevel(identity: string): number {
+    const participant = findParticipant(identity)
+    const track = participant?.getTrackPublication(Track.Source.Microphone)?.track as AudioTrackLike | undefined
+    if (!participant || !track) return 0
+    // LiveKit's own level is coarser and later, but needs no permission to measure
+    return audioMonitoring.measure(identity, track) ?? participant.audioLevel
   }
 
   // Auto-connect if requested
@@ -697,9 +505,9 @@ export function useLiveKitRoom(options: UseLiveKitRoomOptions): UseLiveKitRoomRe
     roomName: options.roomName,
     isConnected,
     isConnecting,
-    connectionState: readonly(connectionState),
-    roomState: readonly(roomState),
-    error: readonly(error),
+    error: readonly(error) as Readonly<Ref<Error | null>>,
+    disconnectReason: readonly(disconnectReason),
+    isAudioBlocked: readonly(isAudioBlocked),
 
     // Participants
     localParticipant,
@@ -707,10 +515,9 @@ export function useLiveKitRoom(options: UseLiveKitRoomOptions): UseLiveKitRoomRe
     participantCount,
 
     // Local media state
-    isCameraEnabled: readonly(isCameraEnabled),
-    isMicrophoneEnabled: readonly(isMicrophoneEnabled),
-    isScreenShareEnabled: readonly(isScreenShareEnabled),
-    audioLevel: readonly(audioLevel),
+    isCameraEnabled,
+    isMicrophoneEnabled,
+    isScreenShareEnabled,
 
     // Device management
     cameras: deviceManagement.cameras,
@@ -724,29 +531,28 @@ export function useLiveKitRoom(options: UseLiveKitRoomOptions): UseLiveKitRoomRe
     // Methods
     connect,
     disconnect,
-    reconnect,
+    startAudio,
 
     // Media controls
     enableCamera,
     enableMicrophone,
     enableScreenShare,
+    hasUsedMicrophone,
 
     // Device selection
     switchCamera,
     switchMicrophone,
     switchSpeaker,
-    refreshDevices,
+    refreshDevices: deviceManagement.refreshDevices,
 
-    // Track management
-    getParticipantTracks,
+    // Tracks
     getVideoTrack,
     getAudioTrack,
     getScreenShareAudioTrack,
-    getVideoPublication,
-    setVideoQuality,
+    getAudioLevel,
 
     // Auth
-    livekitToken: readonly(livekitToken),
+    authHeaders,
 
     // Events
     on: eventEmitter.on,

@@ -87,26 +87,11 @@ export const useBots = () => {
     return mentions.sort((a, b) => a.index - b.index).map(m => m.bot)
   }
 
-  // Set all bot states (from SSE)
-  const setBotStates = (states: Record<string, boolean>) => {
-    botsEnabled.value = states
-    saveBotsEnabled()
-  }
-
-  // Update single bot state (from SSE)
-  const updateBotState = (botName: string, enabled: boolean) => {
-    botsEnabled.value[botName] = enabled
-    saveBotsEnabled()
-  }
-
   return {
     bots: readonly(bots),
-    botsEnabled: readonly(botsEnabled),
     loadBots,
     detectBotMentions,
     toggleBot,
-    isBotEnabled,
-    setBotStates,
-    updateBotState
+    isBotEnabled
   }
 }

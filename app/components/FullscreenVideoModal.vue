@@ -1,85 +1,70 @@
 <script setup lang="ts">
-import type { RemoteVideoTrack, LocalVideoTrack } from 'livekit-client'
+import type { VideoTrackLike } from '../composables/useLiveKitRoom'
 
-interface Props {
-  isOpen: boolean
-  track?: RemoteVideoTrack | LocalVideoTrack
-  participantName: string
-  participantIdentity: string
-  trackType: 'webcam' | 'screen'
-}
-
-const props = defineProps<Props>()
-const liveKitRoom = injectRoomContext(LiveKitRoomKey)
-
-const emit = defineEmits<{
-  'update:isOpen': [value: boolean]
+defineProps<{
+  track?: VideoTrackLike
+  label: string
+  mirror?: boolean
 }>()
 
-// Computed for modal v-model
-const modalOpen = computed({
-  get: () => props.isOpen,
-  set: (value: boolean) => emit('update:isOpen', value)
+const open = defineModel<boolean>('open', { required: true })
+
+// This fills the window; the browser's own full screen hides everything else too
+const stage = useTemplateRef<HTMLElement>('stage')
+const { isSupported, isFullscreen, toggle } = useFullscreen(stage)
+
+// Controls and pointer fade while nothing moves
+const { idle } = useIdle(2500, { events: ['mousemove', 'mousedown', 'keydown', 'touchstart'] })
+
+defineShortcuts({
+  f: () => {
+    if (open.value && isSupported.value) toggle()
+  }
 })
 
-// Note: LiveKit's adaptive streaming will automatically request higher quality
-// video when the video element is larger (fullscreen). The Room configuration
-// has been updated to support higher resolution layers (up to 1080p).
-
-// Ensure we don't keep the track attached when modal is not visible
-const showVideo = computed(() => modalOpen.value && props.track)
-
-// Close modal handler
-const closeModal = () => {
-  modalOpen.value = false
-}
+const button = 'bg-black/55 text-white hover:bg-black/75 backdrop-blur-sm'
 </script>
 
 <template>
   <UModal
-    v-model:open="modalOpen"
+    v-model:open="open"
     fullscreen
-    :ui="{
-
-      overlay: 'bg-black/95',
-      content: 'w-screen h-screen max-w-none max-h-none m-0 rounded-none shadow-none',
-      header: 'hidden',
-      body: 'sm:p-0 overflow-hidden',
-      footer: 'hidden'
-    }"
+    :title="label"
+    description="Full screen video"
+    :ui="{ content: 'bg-black divide-y-0' }"
   >
-    <template #body>
-      <div class="flex items-center justify-center bg-black w-screen h-screen relative">
-        <!-- Close button overlay -->
-        <UButton
-          icon="i-lucide-x"
-          color="neutral"
+    <template #content>
+      <div ref="stage" class="relative size-full bg-black" :class="idle && 'cursor-none'">
+        <BlurFillVideo :track="track" :mirror="mirror" />
 
-          size="md"
-          class="absolute top-4 right-4 z-50"
-          @click.stop="closeModal"
-        />
-
-        <!-- Video content -->
-        <BlurFillVideo
-          v-if="showVideo"
-          :key="`fullscreen-${participantIdentity}-${trackType}`"
-          :track="track"
-          :participant-identity="participantIdentity"
-        />
-
-        <!-- Video stats -->
-        <VideoStats
-          v-if="showVideo"
-          :track="track"
-          :is-local="participantIdentity === liveKitRoom?.localParticipant.value?.identity"
-          class="absolute bottom-4 right-4 text-base z-40"
-        />
-
-        <!-- No video state -->
-        <div v-else-if="modalOpen" class="text-white text-center">
-          <UIcon name="i-lucide-video-off" class="text-4xl mb-2" />
-          <p>No video stream available</p>
+        <div class="absolute inset-x-4 top-4 flex items-center gap-2 transition-opacity duration-300 focus-within:opacity-100" :class="idle && 'opacity-0'">
+          <span class="truncate rounded-md px-2 py-1 text-sm font-medium" :class="button">{{ label }}</span>
+          <VideoStats :track="track" />
+          <div class="ms-auto flex gap-2">
+            <UTooltip
+              v-if="isSupported"
+              :text="isFullscreen ? 'Exit full screen' : 'Fill the whole screen'"
+              :kbds="['F']"
+              :portal="false"
+            >
+              <UButton
+                :icon="isFullscreen ? 'i-lucide-minimize' : 'i-lucide-maximize'"
+                color="neutral"
+                variant="ghost"
+                :class="button"
+                :aria-label="isFullscreen ? 'Exit full screen' : 'Fill the whole screen'"
+                @click="toggle"
+              />
+            </UTooltip>
+            <UButton
+              icon="i-lucide-x"
+              color="neutral"
+              variant="ghost"
+              :class="button"
+              aria-label="Close"
+              @click="open = false"
+            />
+          </div>
         </div>
       </div>
     </template>

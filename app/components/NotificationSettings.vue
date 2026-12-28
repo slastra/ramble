@@ -1,6 +1,6 @@
 <script setup lang="ts">
 const liveKitRoom = injectRoomContext(LiveKitRoomKey)
-const { support, permission, subscribed, events, busy, refresh, enable, disable, setEvents, sendTest } = usePushNotifications(liveKitRoom.livekitToken)
+const { support, permission, subscribed, events, busy, refresh, enable, disable, setEvents, sendTest } = usePushNotifications(liveKitRoom.authHeaders)
 const toast = useToast()
 
 // iPhones and iPads only allow web notifications for sites added to the Home Screen

@@ -25,8 +25,8 @@ function contoursAt(t: number): string[] {
   const valleyAt = 260 - 90 * Math.sin(t * 0.05 + 1)
   return Array.from({ length: 48 }, (_, line) => {
     const swell = 20 + 12 * Math.sin(line * 0.23)
-    const points = Array.from({ length: 121 }, (_, i) => {
-      const x = -450 + i * 17.5
+    const points = Array.from({ length: 61 }, (_, i) => {
+      const x = -450 + i * 35
       const y = -330 + line * 30 + 30 * Math.sin(line * 0.18)
         + 60 * bump(x, ridgeAt, 260) * Math.sin(line * 0.16)
         - 50 * bump(x, valleyAt, 200) * Math.cos(line * 0.13 + 0.5)

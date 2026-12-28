@@ -1,221 +1,117 @@
 <script setup lang="ts">
-interface FileAttachment {
-  url: string
-  originalName: string
-  mimeType: string
-  size: number
-  type: 'image' | 'video' | 'audio' | 'document' | 'archive'
-  uploadedAt: string
-}
+import type { ChatAttachment } from '#shared/types/chat'
 
 const props = defineProps<{
-  attachments: FileAttachment[]
+  attachments: ChatAttachment[]
 }>()
 
-const formatFileSize = (bytes: number): string => {
-  if (bytes === 0) return '0 B'
-  const k = 1024
-  const sizes = ['B', 'KB', 'MB', 'GB']
-  const i = Math.floor(Math.log(bytes) / Math.log(k))
-  return parseFloat((bytes / Math.pow(k, i)).toFixed(1)) + ' ' + sizes[i]
+const srcOf = (attachment: ChatAttachment) => `/api/download/${attachment.url}`
+// With a name the server sends it as a download under that name
+const downloadOf = (attachment: ChatAttachment) => `${srcOf(attachment)}?name=${encodeURIComponent(attachment.originalName)}`
+
+function sizeOf({ size }: ChatAttachment): string {
+  if (size < 1024 * 1024) return `${Math.max(1, Math.round(size / 1024))} KB`
+  return `${(size / 1024 / 1024).toFixed(1)} MB`
 }
 
-const getFileIcon = (type: string, mimeType: string): string => {
-  switch (type) {
-    case 'image':
-      return 'i-lucide-image'
-    case 'video':
-      return 'i-lucide-video'
-    case 'audio':
-      return 'i-lucide-music'
-    case 'document':
-      if (mimeType === 'application/pdf') return 'i-lucide-file-text'
-      if (mimeType.includes('word') || mimeType.includes('document')) return 'i-lucide-file-type'
-      if (mimeType === 'text/plain') return 'i-lucide-file-text'
-      if (mimeType === 'text/markdown') return 'i-lucide-file-code'
-      return 'i-lucide-file-text'
-    case 'archive':
-      return 'i-lucide-archive'
-    default:
-      return 'i-lucide-file'
+const iconOf = ({ type }: ChatAttachment) => type === 'archive' ? 'i-lucide-file-archive' : 'i-lucide-file-text'
+const formatOf = ({ originalName }: ChatAttachment) => originalName.split('.').pop()?.toUpperCase() ?? 'FILE'
+
+const viewing = shallowRef<ChatAttachment | null>(null)
+const isViewerOpen = computed({
+  get: () => viewing.value !== null,
+  set: (open: boolean) => {
+    if (!open) viewing.value = null
   }
-}
-
-const getFileTypeColor = (type: string, mimeType: string): string => {
-  switch (type) {
-    case 'document':
-      if (mimeType === 'application/pdf') return 'text-red-500'
-      if (mimeType.includes('word')) return 'text-blue-500'
-      if (mimeType === 'text/plain') return 'text-gray-500'
-      if (mimeType === 'text/markdown') return 'text-green-500'
-      return 'text-muted'
-    case 'archive':
-      return 'text-orange-500'
-    default:
-      return 'text-muted'
-  }
-}
-
-const getFileTypeBadge = (mimeType: string): string => {
-  if (mimeType === 'application/pdf') return 'PDF'
-  if (mimeType.includes('word')) return 'DOC'
-  if (mimeType === 'text/plain') return 'TXT'
-  if (mimeType === 'text/markdown') return 'MD'
-  if (mimeType === 'application/zip') return 'ZIP'
-  if (mimeType.includes('rar')) return 'RAR'
-  if (mimeType.includes('7z')) return '7Z'
-  return mimeType.split('/')[1]?.toUpperCase() || 'FILE'
-}
-
-const downloadFile = async (attachment: FileAttachment) => {
-  try {
-    // Use fetch to trigger download
-    const downloadUrl = `/api/download/${attachment.url}?name=${encodeURIComponent(attachment.originalName)}`
-
-    const response = await fetch(downloadUrl)
-
-    if (!response.ok) {
-      throw new Error(`Download failed: ${response.statusText}`)
-    }
-
-    const blob = await response.blob()
-    const url = window.URL.createObjectURL(blob)
-
-    const link = document.createElement('a')
-    link.href = url
-    link.download = attachment.originalName
-    document.body.appendChild(link)
-    link.click()
-
-    // Clean up
-    document.body.removeChild(link)
-    window.URL.revokeObjectURL(url)
-  } catch (error) {
-    console.error('Download failed:', error)
-    // Fallback to direct link
-    window.open(`/api/download/${attachment.url}?name=${encodeURIComponent(attachment.originalName)}`, '_blank')
-  }
-}
+})
 </script>
 
 <template>
-  <div v-if="props.attachments.length > 0" class="space-y-3 mt-2">
-    <div
-      v-for="attachment in props.attachments"
-      :key="attachment.url"
-      class="attachment-item"
-    >
-      <!-- Image Display -->
-      <div v-if="attachment.type === 'image'" class="space-y-2">
-        <div class="relative group">
-          <img
-            :src="`/api/download/${attachment.url}?name=${encodeURIComponent(attachment.originalName)}`"
-            :alt="attachment.originalName"
-            class="w-full max-w-sm max-h-64 rounded-lg cursor-pointer object-cover transition-transform hover:scale-101"
-            loading="lazy"
-            @click="downloadFile(attachment)"
-          >
-          <div class="absolute inset-0 bg-black/0 group-hover:bg-black/10 transition-colors rounded flex items-center justify-center pointer-events-none">
-            <UIcon
-              name="i-lucide-download"
-              class="text-white opacity-0 group-hover:opacity-100 transition-opacity"
-              size="24"
-            />
-          </div>
-        </div>
-        <div class="flex items-center justify-between">
-          <div class="flex-1 min-w-0">
-            <span class="text-sm text-muted truncate block">{{ attachment.originalName }}</span>
-            <span class="text-xs text-dimmed">{{ formatFileSize(attachment.size) }}</span>
-          </div>
-        </div>
-      </div>
+  <div class="my-1 space-y-2">
+    <template v-for="attachment in props.attachments" :key="attachment.url">
+      <button
+        v-if="attachment.type === 'image'"
+        type="button"
+        class="block cursor-zoom-in overflow-hidden rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-primary"
+        :aria-label="`View ${attachment.originalName}`"
+        @click="viewing = attachment"
+      >
+        <img
+          :src="srcOf(attachment)"
+          :alt="attachment.originalName"
+          loading="lazy"
+          class="max-h-72 max-w-full object-contain"
+        >
+      </button>
 
-      <!-- Video Display -->
-      <div v-else-if="attachment.type === 'video'" class="space-y-2">
-        <div class="relative group">
-          <video
-            controls
-            preload="metadata"
-            :src="`/api/download/${attachment.url}`"
-            class="w-full max-w-lg max-h-64 rounded-lg"
-          >
-            <source :src="`/api/download/${attachment.url}`" :type="attachment.mimeType">
-            Your browser does not support the video tag.
-          </video>
-        </div>
-        <div class="flex items-center justify-between">
-          <div class="flex-1 min-w-0">
-            <span class="text-sm text-muted truncate block">{{ attachment.originalName }}</span>
-            <span class="text-xs text-dimmed">{{ formatFileSize(attachment.size) }}</span>
-          </div>
-        </div>
-      </div>
+      <video
+        v-else-if="attachment.type === 'video'"
+        controls
+        playsinline
+        preload="metadata"
+        :src="srcOf(attachment)"
+        class="max-h-72 w-full rounded-lg bg-black"
+      />
 
-      <!-- Audio Display -->
-      <div v-else-if="attachment.type === 'audio'" class="space-y-2">
+      <div v-else-if="attachment.type === 'audio'" class="space-y-1">
+        <span class="block truncate text-xs text-muted">{{ attachment.originalName }}</span>
         <audio
           controls
           preload="metadata"
-          :src="`/api/download/${attachment.url}`"
-          class="rounded"
-          style="width: 400px;"
-        >
-          <source :src="`/api/download/${attachment.url}`" :type="attachment.mimeType">
-          Your browser does not support the audio tag.
-        </audio>
-        <div class="flex items-center justify-between">
-          <div class="flex-1 min-w-0">
-            <span class="text-sm text-muted truncate block">{{ attachment.originalName }}</span>
-            <span class="text-xs text-dimmed">{{ formatFileSize(attachment.size) }}</span>
-          </div>
-        </div>
+          :src="srcOf(attachment)"
+          class="h-10 w-72 max-w-full"
+        />
       </div>
 
-      <!-- Document/Archive Display -->
-      <div
+      <a
         v-else
-        class="border border-muted rounded-lg p-4 bg-elevated hover:bg-accented transition-colors cursor-pointer"
-        @click="downloadFile(attachment)"
+        :href="downloadOf(attachment)"
+        :download="attachment.originalName"
+        class="flex max-w-72 items-center gap-3 rounded-lg bg-default p-2.5 no-underline! ring ring-default transition-colors hover:bg-elevated"
       >
-        <div class="flex items-center gap-3">
-          <div class="relative">
-            <UIcon
-              :name="getFileIcon(attachment.type, attachment.mimeType)"
-              :class="getFileTypeColor(attachment.type, attachment.mimeType)"
-              size="28"
+        <UIcon :name="iconOf(attachment)" class="size-6 shrink-0 text-muted" />
+        <span class="min-w-0 flex-1">
+          <span class="block truncate text-sm font-medium text-highlighted">{{ attachment.originalName }}</span>
+          <span class="block text-xs text-muted">{{ formatOf(attachment) }} · {{ sizeOf(attachment) }}</span>
+        </span>
+        <UIcon name="i-lucide-download" class="size-4 shrink-0 text-dimmed" />
+      </a>
+    </template>
+
+    <UModal
+      v-model:open="isViewerOpen"
+      :title="viewing?.originalName"
+      description="Shared image"
+      :ui="{ content: 'w-fit max-w-[calc(100vw-2rem)] sm:max-w-[calc(100vw-4rem)] divide-y-0 bg-transparent ring-0 shadow-none', overlay: 'bg-black/80' }"
+    >
+      <template #content>
+        <div v-if="viewing" class="flex flex-col items-center gap-3">
+          <img
+            :src="srcOf(viewing)"
+            :alt="viewing.originalName"
+            class="max-h-[calc(100dvh-8rem)] max-w-full rounded-lg object-contain"
+          >
+          <div class="flex max-w-full items-center gap-2">
+            <span class="truncate text-sm text-white/80">{{ viewing.originalName }} · {{ sizeOf(viewing) }}</span>
+            <UButton
+              :to="downloadOf(viewing)"
+              external
+              :download="viewing.originalName"
+              icon="i-lucide-download"
+              label="Download"
+              size="sm"
+              color="neutral"
             />
-            <UBadge
-              :label="getFileTypeBadge(attachment.mimeType)"
-              size="xs"
-              variant="solid"
-              class="absolute -top-1 -right-1"
+            <UButton
+              icon="i-lucide-x"
+              size="sm"
+              color="neutral"
+              aria-label="Close"
+              @click="isViewerOpen = false"
             />
           </div>
-          <div class="flex-1 min-w-0">
-            <p class="text-sm font-medium truncate">
-              {{ attachment.originalName }}
-            </p>
-            <div class="flex items-center gap-2 mt-1">
-              <p class="text-xs text-muted">
-                {{ formatFileSize(attachment.size) }}
-              </p>
-              <span class="text-xs text-dimmed">•</span>
-              <UBadge
-                :label="getFileTypeBadge(attachment.mimeType)"
-                size="xs"
-                variant="soft"
-                color="neutral"
-              />
-            </div>
-          </div>
-          <UIcon
-            name="i-lucide-download"
-            size="20"
-            class="text-muted"
-          />
         </div>
-      </div>
-    </div>
+      </template>
+    </UModal>
   </div>
 </template>

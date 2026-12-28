@@ -6,15 +6,14 @@ import type { BotChatRequest, BotChatResponse, BotContextMessage, ChatMessage } 
 interface UseLiveKitBotsOptions {
   liveKitChat: UseLiveKitChatReturn
   liveKitRoom: UseLiveKitRoomReturn
-  userId: string
   userName: string
 }
 
 export function useLiveKitBots(options: UseLiveKitBotsOptions) {
-  const { liveKitChat, liveKitRoom, userId: _userId, userName } = options
+  const { liveKitChat, liveKitRoom, userName } = options
 
   // Re-use existing bot logic
-  const { bots, loadBots, toggleBot, isBotEnabled, detectBotMentions } = useBots()
+  const { bots, loadBots, isBotEnabled, detectBotMentions } = useBots()
 
   // Track bot response state
   const activeBotResponses = ref<Set<string>>(new Set())
@@ -116,25 +115,13 @@ export function useLiveKitBots(options: UseLiveKitBotsOptions) {
     userMessage: string,
     roomName: string,
     isMention: boolean,
-    contextMessages?: ChatMessage[]
+    contextMessages: ChatMessage[]
   ) => {
     try {
       // Mark bots as actively responding
       respondingBots.forEach(bot => activeBotResponses.value.add(bot.name))
 
-      // Use the provided context snapshot if available
-      // Otherwise, use current history but exclude the very last message if it matches what we're responding to
-      let messagesForContext = contextMessages || lastMessages.value
-
-      // If using current history and the last message matches what triggered the bot, exclude it
-      if (!contextMessages && messagesForContext.length > 0) {
-        const lastMsg = messagesForContext[messagesForContext.length - 1]
-        if (lastMsg && lastMsg.content === userMessage && lastMsg.userName === userName) {
-          messagesForContext = messagesForContext.slice(0, -1)
-        }
-      }
-
-      const context: BotContextMessage[] = messagesForContext.slice(-10).map(msg => ({
+      const context: BotContextMessage[] = contextMessages.slice(-10).map(msg => ({
         role: msg.type === 'bot' ? 'model' : 'user',
         userName: msg.userName,
         content: msg.content
@@ -154,7 +141,7 @@ export function useLiveKitBots(options: UseLiveKitBotsOptions) {
 
       await $fetch<BotChatResponse>('/api/chat', {
         method: 'POST',
-        headers: liveKitRoom.livekitToken.value ? { Authorization: `Bearer ${liveKitRoom.livekitToken.value}` } : {},
+        headers: await liveKitRoom.authHeaders(),
         body
       })
     } catch (error) {
@@ -179,45 +166,21 @@ export function useLiveKitBots(options: UseLiveKitBotsOptions) {
     }
   }
 
-  const startListening = () => {
-    liveKitChat.on('messageReceived', trackIncomingMessage)
-  }
-
-  const stopListening = () => {
-    liveKitChat.off('messageReceived', trackIncomingMessage)
-  }
-
   // Initialize bots
-  onMounted(async () => {
-    await loadBots()
-    startListening()
+  onMounted(() => {
+    liveKitChat.on('messageReceived', trackIncomingMessage)
+    loadBots()
   })
 
   // Cleanup
   onUnmounted(() => {
-    stopListening()
+    liveKitChat.off('messageReceived', trackIncomingMessage)
     // Clear all pending timeouts
     timeoutIds.value.forEach(clearTimeout)
     timeoutIds.value.clear()
   })
 
-  return {
-    // Bot state
-    bots,
-    activeBotResponses: readonly(activeBotResponses),
-
-    // Bot controls
-    toggleBot,
-    isBotEnabled,
-    detectBotMentions,
-
-    // Export for ChatInput
-    checkOutgoingMessage,
-
-    // Lifecycle
-    startListening,
-    stopListening
-  }
+  return { checkOutgoingMessage }
 }
 
 export type UseLiveKitBotsReturn = ReturnType<typeof useLiveKitBots>

@@ -29,29 +29,29 @@ const tiles = computed((): VideoTileItem[] => participants.value.flatMap((p) => 
     items.push({ id: `${p.identity}:camera`, label: isLocal ? 'Your camera' : `${name}'s camera`, identity: p.identity, name, kind: 'camera', isLocal })
   }
   if (p.isScreenShareEnabled) {
-    items.push({ id: `${p.identity}:screen`, label: `${name}'s screen`, identity: p.identity, name, kind: 'screen', isLocal, main: true })
+    items.push({ id: `${p.identity}:screen`, label: isLocal ? 'Your screen' : `${name}'s screen`, identity: p.identity, name, kind: 'screen', isLocal, main: true })
   }
   return items
 }))
 
 const participantById = computed(() => new Map(participants.value.map(p => [p.identity, p])))
-const identities = computed(() => [...new Set(tiles.value.map(tile => tile.identity))])
-const { level, isSpeaking } = useSpeakingLevels(liveKitRoom, identities)
 
 const trackFor = (tile: VideoTileItem) =>
   liveKitRoom.getVideoTrack(tile.identity, tile.kind === 'screen' ? 'screen_share' : 'camera')
 
-// Full screen view; LiveKit's adaptive stream fetches the high-res layer for the bigger element
-const fullscreen = ref<VideoTileItem | null>(null)
+// Full screen view; LiveKit's adaptive stream fetches the high-res layer for the bigger
+// element. It follows the live tile, so it closes by itself when that share or camera ends.
+const fullscreenId = ref<string | null>(null)
+const fullscreen = computed(() => tiles.value.find(tile => tile.id === fullscreenId.value))
 const isFullscreenOpen = computed({
-  get: () => fullscreen.value !== null,
+  get: () => !!fullscreen.value,
   set: (open: boolean) => {
-    if (!open) fullscreen.value = null
+    if (!open) fullscreenId.value = null
   }
 })
-function openTile(id: string) {
-  fullscreen.value = tiles.value.find(tile => tile.id === id) ?? null
-}
+watch(fullscreen, (tile) => {
+  if (!tile) fullscreenId.value = null
+})
 
 const emptyTitle = computed(() => members.value.length <= 1 ? 'It\'s just you so far' : 'Nobody\'s on camera')
 const emptyDescription = computed(() => {
@@ -96,7 +96,7 @@ const emptyActions = computed(() => [
       :items="tiles"
       storage-key="ramble-video-tiling"
       class="absolute inset-0"
-      @open="openTile"
+      @open="fullscreenId = $event"
     >
       <template #default="{ item, isMain, makeMain }">
         <VideoTile
@@ -107,21 +107,19 @@ const emptyActions = computed(() => [
           :track="trackFor(item)"
           :camera-on="participantById.get(item.identity)?.isCameraEnabled ?? false"
           :mic-on="participantById.get(item.identity)?.isMicrophoneEnabled ?? false"
-          :speaking="item.kind === 'camera' && isSpeaking(item.identity)"
-          :level="level(item.identity)"
+          :poor-connection="participantById.get(item.identity)?.hasPoorConnection ?? false"
           :is-main="isMain"
-          @fullscreen="openTile(item.id)"
+          @fullscreen="fullscreenId = item.id"
           @make-main="makeMain"
         />
       </template>
     </TilingLayout>
 
     <FullscreenVideoModal
-      v-model:is-open="isFullscreenOpen"
+      v-model:open="isFullscreenOpen"
       :track="fullscreen ? trackFor(fullscreen) : undefined"
-      :participant-name="fullscreen?.name ?? ''"
-      :participant-identity="fullscreen?.identity ?? ''"
-      :track-type="fullscreen?.kind === 'screen' ? 'screen' : 'webcam'"
+      :label="fullscreen?.label ?? ''"
+      :mirror="fullscreen?.kind === 'camera' && fullscreen.isLocal"
     />
   </div>
 </template>

@@ -55,20 +55,9 @@ export const useUser = () => {
     }
   }
 
-  // Check if user has stored preferences
-  const hasStoredUsername = computed(() => {
-    if (import.meta.server) return false
-    try {
-      return !!localStorage.getItem(STORAGE_KEY_USERNAME)
-    } catch {
-      return false
-    }
-  })
-
   return {
     userName: readonly(userName),
     clientId: readonly(clientId),
-    hasStoredUsername,
     setUserName,
     isAuthenticated,
     clearUser

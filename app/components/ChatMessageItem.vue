@@ -1,10 +1,23 @@
+<script lang="ts">
+// Formatters are slow to build, so every message shares these
+</script>
+
 <script setup lang="ts">
 import type { ChatMessage } from '../../shared/types/chat'
+
+const timeFormat = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' })
+const fullFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' })
 
 const props = defineProps<{
   message: ChatMessage
   // First message of a run from the same sender: shows the avatar, name and time
   groupStart: boolean
+  // Ours, and it didn't go out
+  failed?: boolean
+}>()
+
+defineEmits<{
+  retry: []
 }>()
 
 const { clientId } = useUser()
@@ -13,8 +26,6 @@ const isOwnMessage = computed(() => props.message.userId === clientId.value)
 const isSystemMessage = computed(() => props.message.type === 'system')
 const isAIMessage = computed(() => props.message.type === 'bot')
 
-const timeFormat = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' })
-const fullFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' })
 const time = computed(() => timeFormat.format(props.message.timestamp))
 const exactTime = computed(() => fullFormat.format(props.message.timestamp))
 
@@ -51,66 +62,79 @@ const prose = [
     </UTooltip>
   </div>
 
-  <UChatMessage
-    v-else
-    :id="message.id"
-    :role="isOwnMessage ? 'user' : 'assistant'"
-    :parts="parts"
-    :side="isOwnMessage ? 'right' : 'left'"
-    :variant="isAIMessage ? 'subtle' : 'soft'"
-    :color="isOwnMessage ? 'primary' : 'neutral'"
-    compact
-    :ui="{
-      root: groupStart ? 'pt-2' : '',
-      container: ['gap-2 pb-1', isOwnMessage ? 'max-w-[85%]' : 'max-w-[92%]'],
-      leading: 'mt-0 self-start',
-      header: 'mb-0.5 px-1',
-      content: [
-        'px-3 py-2 min-h-0 rounded-xl',
-        isOwnMessage ? 'bg-primary/12 rounded-br-sm' : 'rounded-bl-sm',
-        ...prose
-      ]
-    }"
-  >
-    <template v-if="isOwnMessage && groupStart" #header>
-      <UTooltip :text="exactTime">
-        <span class="text-xs text-dimmed tabular-nums">{{ time }}</span>
-      </UTooltip>
-    </template>
-
-    <template v-if="!isOwnMessage" #leading>
-      <UAvatar
-        v-if="groupStart"
-        :src="avatarUrl"
-        :alt="message.userName"
-        size="md"
-        :class="isAIMessage ? 'rounded-lg' : ''"
-      />
-      <span v-else class="w-8 shrink-0" />
-    </template>
-
-    <template #content>
-      <div v-if="!isOwnMessage && groupStart" class="flex items-center gap-1.5 mb-0.5">
-        <span class="text-xs font-semibold text-highlighted">{{ message.userName }}</span>
-        <UBadge
-          v-if="isAIMessage"
-          label="bot"
-          size="sm"
-          color="neutral"
-          variant="subtle"
-          class="px-1 py-0 text-[0.625rem] uppercase tracking-wide"
-        />
+  <div v-else>
+    <UChatMessage
+      :id="message.id"
+      :role="isOwnMessage ? 'user' : 'assistant'"
+      :parts="parts"
+      :side="isOwnMessage ? 'right' : 'left'"
+      :variant="isAIMessage ? 'subtle' : 'soft'"
+      :color="isOwnMessage ? 'primary' : 'neutral'"
+      compact
+      :ui="{
+        root: groupStart ? 'pt-2' : '',
+        container: ['gap-2 pb-1', isOwnMessage ? 'max-w-[85%]' : 'max-w-[92%]'],
+        leading: 'mt-0 self-start',
+        header: 'mb-0.5 px-1',
+        content: [
+          'px-3 py-2 min-h-0 rounded-xl',
+          isOwnMessage ? 'bg-primary/12 rounded-br-sm' : 'rounded-bl-sm',
+          ...prose
+        ]
+      }"
+    >
+      <template v-if="isOwnMessage && groupStart" #header>
         <UTooltip :text="exactTime">
           <span class="text-xs text-dimmed tabular-nums">{{ time }}</span>
         </UTooltip>
-      </div>
+      </template>
 
-      <MDC v-if="parsedMessage.content.trim()" :value="parsedMessage.content" />
+      <template v-if="!isOwnMessage" #leading>
+        <UAvatar
+          v-if="groupStart"
+          :src="avatarUrl"
+          :alt="message.userName"
+          size="md"
+          :class="isAIMessage ? 'rounded-lg' : ''"
+        />
+        <span v-else class="w-8 shrink-0" />
+      </template>
 
-      <AttachmentRenderer
-        v-if="parsedMessage.attachments.length > 0"
-        :attachments="parsedMessage.attachments"
+      <template #content>
+        <div v-if="!isOwnMessage && groupStart" class="flex items-center gap-1.5 mb-0.5">
+          <span class="text-xs font-semibold text-highlighted">{{ message.userName }}</span>
+          <UBadge
+            v-if="isAIMessage"
+            label="bot"
+            size="sm"
+            color="neutral"
+            variant="subtle"
+            class="px-1 py-0 text-[0.625rem] uppercase tracking-wide"
+          />
+          <UTooltip :text="exactTime">
+            <span class="text-xs text-dimmed tabular-nums">{{ time }}</span>
+          </UTooltip>
+        </div>
+
+        <MDC v-if="parsedMessage.content.trim()" :value="parsedMessage.content" />
+
+        <AttachmentRenderer
+          v-if="parsedMessage.attachments.length > 0"
+          :attachments="parsedMessage.attachments"
+        />
+      </template>
+    </UChatMessage>
+
+    <div v-if="failed" class="flex items-center justify-end gap-1.5 pb-1 text-xs text-error" role="alert">
+      <UIcon name="i-lucide-circle-alert" class="size-3.5" />
+      Not sent
+      <UButton
+        label="Try again"
+        variant="link"
+        size="xs"
+        class="p-0"
+        @click="$emit('retry')"
       />
-    </template>
-  </UChatMessage>
+    </div>
+  </div>
 </template>

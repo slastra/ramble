@@ -1,276 +1,207 @@
 import { RoomEvent } from 'livekit-client'
-import type { RemoteParticipant, Room } from 'livekit-client'
+import type { RemoteParticipant } from 'livekit-client'
 import type { ChatMessage, ChatPacket, TypingPacket } from '../../shared/types/chat'
 import type { EventEmitter } from './useEventEmitter'
+import type { UseLiveKitRoomReturn } from './useLiveKitRoom'
 
 export interface LiveKitChatEvents {
   messageReceived: [message: ChatMessage]
 }
 
 export interface UseLiveKitChatOptions {
-  room: Ref<Room | null>
+  liveKitRoom: UseLiveKitRoomReturn
   userId: string
   userName: string
-  maxHistorySize?: number
-  token?: Ref<string | null>
 }
 
 export interface UseLiveKitChatReturn {
-  // Chat state
-  messages: ComputedRef<ChatMessage[]>
+  messages: Readonly<Ref<readonly ChatMessage[]>>
   typingUsers: ComputedRef<string[]>
+  // Ids of our messages that didn't go out
+  failedIds: Readonly<Ref<ReadonlySet<string>>>
 
-  // Methods
-  sendMessage: (content: string) => Promise<void>
-  sendTypingIndicator: (isTyping: boolean) => void
+  // Resolves to false when it couldn't be sent; the message stays, marked for retry
+  sendMessage: (content: string) => Promise<boolean>
+  retryMessage: (id: string) => Promise<boolean>
+  // Call on every keystroke; stops by itself when they pause
+  notifyTyping: () => void
+  stopTyping: () => void
   addLocalSystemMessage: (content: string) => void
 
-  // Events
   on: EventEmitter<LiveKitChatEvents>['on']
   off: EventEmitter<LiveKitChatEvents>['off']
 }
 
+const MAX_HISTORY = 1000
+
+// While someone types they repeat "start"; a pause this long sends "stop"
+const TYPING_REPEAT_MS = 2000
+const TYPING_PAUSE_MS = 1500
+// People's typing packets can be lost, so theirs lapses soon after the last one. Bots send
+// a single reliable "start" and can take a while to answer.
+const TYPING_EXPIRES_MS = 5000
+const BOT_TYPING_EXPIRES_MS = 45_000
+
 export function useLiveKitChat(options: UseLiveKitChatOptions): UseLiveKitChatReturn {
-  const { room, userId, userName, maxHistorySize = 1000, token } = options
+  const { liveKitRoom, userId, userName } = options
+  const { room } = liveKitRoom
 
-  // Chat state
-  const messageHistory = ref<ChatMessage[]>([])
-  const isTyping = ref(false)
-  const typingUsersMap = ref<Map<string, { userName: string, timestamp: number }>>(new Map())
-
+  const messages = ref<ChatMessage[]>([])
+  const failedIds = ref(new Set<string>())
   const events = useEventEmitter<LiveKitChatEvents>()
+  const { playSound } = useSoundManager()
 
-  const messages = computed(() => messageHistory.value)
+  const generateId = () => `${userId}-${Date.now()}-${Math.random().toString(36).slice(2, 11)}`
 
-  const typingUsers = computed(() => {
-    const now = Date.now()
-    const activeTyping: string[] = []
-
-    // Remove expired typing indicators (older than 3 seconds)
-    typingUsersMap.value.forEach((data, userId) => {
-      if (now - data.timestamp > 3000) {
-        typingUsersMap.value.delete(userId)
-      } else {
-        activeTyping.push(data.userName)
-      }
-    })
-
-    return activeTyping
-  })
-
-  // Message encoding/decoding
-  function encodeMessage(message: ChatPacket): Uint8Array<ArrayBuffer> {
-    const jsonString = JSON.stringify(message)
-    return new TextEncoder().encode(jsonString)
-  }
-
-  function decodeMessage(data: Uint8Array): ChatPacket | null {
-    try {
-      const jsonString = new TextDecoder().decode(data)
-      return JSON.parse(jsonString) as ChatPacket
-    } catch (error) {
-      console.error('[LiveKit Chat] Failed to decode message:', error)
-      return null
-    }
-  }
-
-  // Generate unique message ID
-  function generateMessageId(): string {
-    return `${userId}-${Date.now()}-${Math.random().toString(36).slice(2, 11)}`
-  }
-
-  // Add message to history
   function addMessageToHistory(message: ChatMessage) {
-    messageHistory.value.push(message)
-
-    // Limit history size
-    if (messageHistory.value.length > maxHistorySize) {
-      messageHistory.value = messageHistory.value.slice(-maxHistorySize)
-    }
-
+    messages.value.push(message)
+    if (messages.value.length > MAX_HISTORY) messages.value.splice(0, messages.value.length - MAX_HISTORY)
     events.emit('messageReceived', message)
   }
 
-  // Handle incoming data
-  function handleDataReceived(data: Uint8Array, _participant?: RemoteParticipant) {
-    const message = decodeMessage(data)
-    if (!message) return
+  async function publish(packet: ChatPacket, reliable: boolean): Promise<void> {
+    if (!room.value) throw new Error('Room not connected')
+    await room.value.localParticipant.publishData(new TextEncoder().encode(JSON.stringify(packet)), { reliable })
+  }
 
-    // Handle typing indicators
-    if (message.type === 'typing') {
-      if (message.userId !== userId) { // Don't show our own typing
-        if (message.content === 'start') {
-          typingUsersMap.value.set(message.userId, {
-            userName: message.userName,
-            timestamp: Date.now()
-          })
-        } else if (message.content === 'stop') {
-          typingUsersMap.value.delete(message.userId)
-        }
-      }
+  // Who's typing: sender id to name, each with a timer that clears a lost "stop"
+  const typing = ref(new Map<string, string>())
+  const typingTimers = new Map<string, ReturnType<typeof setTimeout>>()
+  const typingUsers = computed(() => [...typing.value.values()])
+
+  function clearTyping(id: string) {
+    clearTimeout(typingTimers.get(id))
+    typingTimers.delete(id)
+    typing.value.delete(id)
+  }
+
+  function showTyping(packet: TypingPacket) {
+    clearTyping(packet.userId)
+    if (packet.content !== 'start') return
+    typing.value.set(packet.userId, packet.userName)
+    const expires = packet.userId.startsWith('bot-') ? BOT_TYPING_EXPIRES_MS : TYPING_EXPIRES_MS
+    typingTimers.set(packet.userId, setTimeout(clearTyping, expires, packet.userId))
+  }
+
+  function handleDataReceived(data: Uint8Array) {
+    let packet: ChatPacket
+    try {
+      packet = JSON.parse(new TextDecoder().decode(data)) as ChatPacket
+    } catch (error) {
+      console.error('[LiveKit Chat] Failed to decode message:', error)
       return
     }
 
-    // Skip if we already have this message (by ID) to prevent duplicates
-    if (messageHistory.value.some(m => m.id === message.id)) {
+    if (packet.type === 'typing') {
+      if (packet.userId !== userId) showTyping(packet)
       return
     }
+    if (messages.value.some(m => m.id === packet.id)) return
 
-    // A real message from someone ends their typing indicator, even if their
-    // "stop" packet is lost (people's typing packets are sent lossy)
-    typingUsersMap.value.delete(message.userId)
-
-    // Add regular messages to history
-    addMessageToHistory(message)
-
-    // Play sound for incoming messages (not for own messages or system messages)
-    if (message.userId !== userId && message.type !== 'system') {
-      const { playSound } = useSoundManager()
-      // Play aiResponse sound for bot messages, messageReceived sound for user messages
-      if (message.type === 'bot') {
-        playSound('aiResponse')
-      } else {
-        playSound('messageReceived')
-      }
+    // A real message ends their typing indicator, even if the "stop" was lost
+    clearTyping(packet.userId)
+    addMessageToHistory(packet)
+    if (packet.userId !== userId && packet.type !== 'system') {
+      playSound(packet.type === 'bot' ? 'aiResponse' : 'messageReceived')
     }
   }
 
-  // Public methods
-  async function sendMessage(content: string): Promise<void> {
-    if (!room.value) {
-      throw new Error('Room not connected')
+  // Typing packets carry the sender's client id, so match people who leave by name
+  function handleParticipantDisconnected(participant: RemoteParticipant) {
+    const name = participant.name || participant.identity
+    for (const [id, typist] of typing.value) {
+      if (typist === name) clearTyping(id)
     }
+  }
 
-    const message: ChatMessage = {
-      type: 'message',
-      id: generateMessageId(),
-      userId,
-      userName,
-      content,
-      timestamp: Date.now()
+  async function deliver(message: ChatMessage): Promise<boolean> {
+    try {
+      await publish(message, true)
+    } catch (error) {
+      console.error('[LiveKit Chat] Failed to send message:', error)
+      failedIds.value.add(message.id)
+      return false
     }
+    failedIds.value.delete(message.id)
+    playSound('messageSent')
 
-    // Add to local history immediately (sender doesn't receive their own data messages)
-    addMessageToHistory(message)
-
-    // Send via reliable data channel
-    const encodedMessage = encodeMessage(message)
-    await room.value.localParticipant.publishData(encodedMessage, {
-      reliable: true,
-      destinationIdentities: [] // Send to all participants
-    })
-
-    // Broadcast to message bus for SSE clients (daemon notifications)
-    // Fire-and-forget, don't wait for response
-    $fetch('/api/broadcast-message', {
+    // Tell the server too, for ramble-daemon and push notifications. The chat doesn't wait.
+    liveKitRoom.authHeaders().then(headers => $fetch('/api/broadcast-message', {
       method: 'POST',
-      headers: token?.value ? { Authorization: `Bearer ${token.value}` } : {},
+      headers,
       body: {
         author: userName,
-        content,
+        content: message.content,
         type: message.type,
-        room: room.value.name,
+        room: liveKitRoom.roomName,
         timestamp: message.timestamp
       }
-    }).catch(() => {
-      // Silently fail if server unavailable
-    })
-
-    // Stop typing indicator when sending message
-    if (isTyping.value) {
-      sendTypingIndicator(false)
-    }
+    })).catch(() => {})
+    return true
   }
 
-  function sendTypingIndicator(typing: boolean): void {
-    if (!room.value) return
-
-    isTyping.value = typing
-
-    const typingMessage: TypingPacket = {
-      type: 'typing',
-      id: generateMessageId(),
-      userId,
-      userName,
-      content: typing ? 'start' : 'stop',
-      timestamp: Date.now()
-    }
-
-    // Send via unreliable data channel for typing indicators
-    const encodedMessage = encodeMessage(typingMessage)
-    room.value.localParticipant.publishData(encodedMessage, {
-      reliable: false,
-      destinationIdentities: []
-    }).catch((error) => {
-      console.warn('[LiveKit Chat] Failed to send typing indicator:', error)
-    })
-  }
-
-  function addLocalSystemMessage(content: string): void {
-    const message: ChatMessage = {
-      type: 'system',
-      id: generateMessageId(),
-      userId: 'system',
-      userName: 'System',
-      content,
-      timestamp: Date.now()
-    }
-
-    // Only add to local history, DON'T publish to room
+  async function sendMessage(content: string): Promise<boolean> {
+    stopTyping()
+    const message: ChatMessage = { type: 'message', id: generateId(), userId, userName, content, timestamp: Date.now() }
+    // Shown right away: LiveKit doesn't send our own messages back to us
     addMessageToHistory(message)
+    return deliver(message)
   }
 
-  // Named handler for participant disconnect cleanup
-  function handleParticipantDisconnected(participant: RemoteParticipant) {
-    typingUsersMap.value.delete(participant.identity)
+  async function retryMessage(id: string): Promise<boolean> {
+    const message = messages.value.find(m => m.id === id)
+    return message ? deliver(message) : false
   }
 
-  // Set up room event listeners
-  function setupRoomListeners() {
-    if (!room.value) return
+  let lastTypingSent = 0
+  let pauseTimer: ReturnType<typeof setTimeout> | undefined
 
-    // Listen for data messages
-    room.value.on(RoomEvent.DataReceived, handleDataReceived)
-
-    // Clean up typing indicators when participants leave
-    room.value.on(RoomEvent.ParticipantDisconnected, handleParticipantDisconnected)
+  function sendTyping(content: TypingPacket['content']) {
+    // Lossy and unimportant: a failure here only means no typing dots
+    publish({ type: 'typing', id: generateId(), userId, userName, content, timestamp: Date.now() }, false).catch(() => {})
   }
 
-  // Remove all listeners from a room instance
-  function removeRoomListeners(roomInstance: Room) {
-    roomInstance.off(RoomEvent.DataReceived, handleDataReceived)
-    roomInstance.off(RoomEvent.ParticipantDisconnected, handleParticipantDisconnected)
+  function notifyTyping() {
+    clearTimeout(pauseTimer)
+    pauseTimer = setTimeout(stopTyping, TYPING_PAUSE_MS)
+    if (Date.now() - lastTypingSent < TYPING_REPEAT_MS) return
+    lastTypingSent = Date.now()
+    sendTyping('start')
   }
 
-  // Watch for room changes
-  const stopRoomWatch = watch(room, (newRoom, oldRoom) => {
-    // Remove old listeners if they exist
-    if (oldRoom) {
-      removeRoomListeners(oldRoom)
-    }
+  function stopTyping() {
+    clearTimeout(pauseTimer)
+    if (!lastTypingSent) return
+    lastTypingSent = 0
+    sendTyping('stop')
+  }
 
-    // Set up new listeners
-    if (newRoom) {
-      setupRoomListeners()
-    }
+  // Only to our own history; nobody else sees it
+  function addLocalSystemMessage(content: string): void {
+    addMessageToHistory({ type: 'system', id: generateId(), userId: 'system', userName: 'System', content, timestamp: Date.now() })
+  }
+
+  watch(room, (current, _previous, onCleanup) => {
+    if (!current) return
+    current.on(RoomEvent.DataReceived, handleDataReceived)
+    current.on(RoomEvent.ParticipantDisconnected, handleParticipantDisconnected)
+    onCleanup(() => {
+      current.off(RoomEvent.DataReceived, handleDataReceived)
+      current.off(RoomEvent.ParticipantDisconnected, handleParticipantDisconnected)
+      for (const id of [...typing.value.keys()]) clearTyping(id)
+    })
   }, { immediate: true })
 
-  // Cleanup on unmount
-  onUnmounted(() => {
-    if (isTyping.value) {
-      sendTypingIndicator(false)
-    }
-    stopRoomWatch()
-    if (room.value) {
-      removeRoomListeners(room.value)
-    }
-  })
+  onUnmounted(() => clearTimeout(pauseTimer))
 
   return {
     messages,
     typingUsers,
+    failedIds,
     sendMessage,
-    sendTypingIndicator,
+    retryMessage,
+    notifyTyping,
+    stopTyping,
     addLocalSystemMessage,
     on: events.on,
     off: events.off

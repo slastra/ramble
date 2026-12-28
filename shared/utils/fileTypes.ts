@@ -33,3 +33,23 @@ export const ALLOWED_FILE_TYPES: Record<string, AllowedFileType> = {
   'application/x-tar': { ext: '.tar', maxSize: 50 * 1024 * 1024, category: 'archive' },
   'application/gzip': { ext: '.gz', maxSize: 50 * 1024 * 1024, category: 'archive' }
 }
+
+const TYPE_BY_EXTENSION = new Map(Object.entries(ALLOWED_FILE_TYPES).map(([type, { ext }]) => [ext, type]))
+TYPE_BY_EXTENSION.set('.webm', 'video/webm')
+TYPE_BY_EXTENSION.set('.jpeg', 'image/jpeg')
+
+/**
+ * The allowed type for a file, or undefined. Browsers leave the type blank or use another
+ * name for some of these (.md, .7z, .rar, .zip on Windows), so fall back to the extension.
+ */
+export function resolveFileType(name: string, type: string): string | undefined {
+  if (type in ALLOWED_FILE_TYPES) return type
+  return TYPE_BY_EXTENSION.get(name.slice(name.lastIndexOf('.')).toLowerCase())
+}
+
+/** Why a file can't be shared, in words for the person sharing it; undefined when it can. */
+export function fileProblem(name: string, type: string, size: number): string | undefined {
+  const allowed = ALLOWED_FILE_TYPES[resolveFileType(name, type) ?? '']
+  if (!allowed) return `${name} isn't a file type Ramble can share`
+  if (size > allowed.maxSize) return `${name} is over the ${Math.round(allowed.maxSize / 1024 / 1024)} MB limit for ${allowed.category} files`
+}

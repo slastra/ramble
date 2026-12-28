@@ -22,13 +22,15 @@ useHead({
 const title = 'Ramble · Ephemeral conferencing'
 const description = 'Ephemeral video, voice and chat. No accounts, no history. Join with just a name.'
 
+const ogImage = `${useRuntimeConfig().public.siteUrl}/og.png`
+
 useSeoMeta({
   title,
   description,
   ogTitle: title,
   ogDescription: description,
-  ogImage: 'https://ui4.nuxt.com/assets/templates/nuxt/chat-light.png',
-  twitterImage: 'https://ui4.nuxt.com/assets/templates/nuxt/chat-light.png',
+  ogImage,
+  twitterImage: ogImage,
   twitterCard: 'summary_large_image'
 })
 </script>

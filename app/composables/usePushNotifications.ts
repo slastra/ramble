@@ -1,4 +1,5 @@
 import type { PushEvents, PushSubscribeRequest } from '#shared/types/push'
+import type { UseLiveKitRoomReturn } from './useLiveKitRoom'
 
 const EVENTS_KEY = 'ramble-push-events'
 const DEFAULT_EVENTS: PushEvents = { messages: true, joins: true }
@@ -35,17 +36,15 @@ function getRegistration(): Promise<ServiceWorkerRegistration> {
  * new messages and joins to this device; while you're in it with the tab in the background,
  * `notifyLocally` shows them directly. Everything is per device and opt-in.
  *
- * `token` is the room's LiveKit token: the server takes your identity from it.
+ * `authHeaders` carries the room's LiveKit token: the server takes your identity from it.
  */
-export function usePushNotifications(token: Readonly<Ref<string | null>>) {
+export function usePushNotifications(authHeaders: UseLiveKitRoomReturn['authHeaders']) {
   const { vapidPublicKey } = useRuntimeConfig().public
   const support = useState<PushSupport>('pushSupport', () => 'unsupported')
   const permission = useState<NotificationPermission>('pushPermission', () => 'default')
   const subscribed = useState('pushSubscribed', () => false)
   const events = useState<PushEvents>('pushEvents', loadEvents)
   const busy = ref(false)
-
-  const headers = () => (token.value ? { Authorization: `Bearer ${token.value}` } : undefined)
 
   // Read where this browser stands; call on mount
   async function refresh(): Promise<void> {
@@ -68,7 +67,7 @@ export function usePushNotifications(token: Readonly<Ref<string | null>>) {
       subscription: subscription.toJSON() as PushSubscribeRequest['subscription'],
       events: events.value
     }
-    await $fetch('/api/push/subscribe', { method: 'POST', headers: headers(), body })
+    await $fetch('/api/push/subscribe', { method: 'POST', headers: await authHeaders(), body })
   }
 
   async function enable(): Promise<void> {
@@ -93,7 +92,7 @@ export function usePushNotifications(token: Readonly<Ref<string | null>>) {
     try {
       const subscription = await (await getRegistration()).pushManager.getSubscription()
       if (subscription) {
-        await $fetch('/api/push/unsubscribe', { method: 'POST', headers: headers(), body: { endpoint: subscription.endpoint } })
+        await $fetch('/api/push/unsubscribe', { method: 'POST', headers: await authHeaders(), body: { endpoint: subscription.endpoint } })
           .catch(() => {})
         await subscription.unsubscribe()
       }
@@ -115,7 +114,7 @@ export function usePushNotifications(token: Readonly<Ref<string | null>>) {
 
   // Re-send this device's subscription, so the server knows the name you joined under
   async function sync(): Promise<void> {
-    if (support.value !== 'supported' || !token.value) return
+    if (support.value !== 'supported') return
     const subscription = await (await getRegistration()).pushManager.getSubscription()
     subscribed.value = subscription !== null
     if (subscription) await register(subscription)
@@ -124,7 +123,7 @@ export function usePushNotifications(token: Readonly<Ref<string | null>>) {
   async function sendTest(): Promise<void> {
     const subscription = await (await getRegistration()).pushManager.getSubscription()
     if (!subscription) return
-    await $fetch('/api/push/test', { method: 'POST', headers: headers(), body: { endpoint: subscription.endpoint } })
+    await $fetch('/api/push/test', { method: 'POST', headers: await authHeaders(), body: { endpoint: subscription.endpoint } })
   }
 
   /** While in the room: notify if this device opted in for `kind` and the tab is hidden. */

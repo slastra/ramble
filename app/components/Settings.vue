@@ -46,12 +46,9 @@ async function loadIngress() {
   ingressError.value = null
 
   try {
-    const headers: Record<string, string> = {}
-    if (liveKitRoom.livekitToken.value) headers.Authorization = `Bearer ${liveKitRoom.livekitToken.value}`
-
     const response = await $fetch('/api/whip-ingress', {
       method: 'POST',
-      headers,
+      headers: await liveKitRoom.authHeaders(),
       body: { roomName: liveKitRoom.roomName }
     })
     ingressInfo.value = response.ingress

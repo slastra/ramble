@@ -99,7 +99,9 @@ onUnmounted(() => resizeObserver?.disconnect())
           :key="row.message.id"
           :message="row.message"
           :group-start="row.groupStart"
+          :failed="liveKitChat.failedIds.value.has(row.message.id)"
           class="message-in"
+          @retry="liveKitChat.retryMessage(row.message.id)"
         />
 
         <ChatTypingIndicator :names="liveKitChat.typingUsers.value" />

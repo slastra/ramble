@@ -27,8 +27,12 @@ export function useMediaControls(liveKitRoom: UseLiveKitRoomReturn) {
 
   const setMicrophone = (on: boolean) =>
     attempt(() => liveKitRoom.enableMicrophone(on), on ? 'turn on the microphone' : 'mute the microphone')
-  const setCamera = (on: boolean) =>
-    attempt(() => liveKitRoom.enableCamera(on), on ? 'turn on the camera' : 'turn off the camera')
+  async function setCamera(on: boolean) {
+    await attempt(() => liveKitRoom.enableCamera(on), on ? 'turn on the camera' : 'turn off the camera')
+    // Going on camera starts the microphone too, unless they've already used it this
+    // visit: someone who muted themselves stays muted
+    if (on && liveKitRoom.isCameraEnabled.value && !liveKitRoom.hasUsedMicrophone()) await setMicrophone(true)
+  }
   const setScreenShare = (on: boolean) =>
     attempt(() => liveKitRoom.enableScreenShare(on), on ? 'share your screen' : 'stop sharing')
 
