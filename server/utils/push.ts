@@ -1,6 +1,6 @@
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import webpush, { WebPushError } from 'web-push'
+import { WebPushError, sendNotification, setVapidDetails } from 'web-push'
 import { ParticipantInfo_State } from 'livekit-server-sdk'
 import type { PushEvents, PushPayload, PushSubscriptionJSON } from '#shared/types/push'
 import { getRoomServiceClient } from './livekit'
@@ -92,7 +92,7 @@ export function isPushEnabled(): boolean {
   const config = useRuntimeConfig()
   if (!config.public.vapidPublicKey || !config.vapidPrivateKey) return false
   if (!vapidConfigured) {
-    webpush.setVapidDetails(config.vapidSubject, config.public.vapidPublicKey, config.vapidPrivateKey)
+    setVapidDetails(config.vapidSubject, config.public.vapidPublicKey, config.vapidPrivateKey)
     vapidConfigured = true
   }
   return true
@@ -104,7 +104,7 @@ export function isPushEnabled(): boolean {
  */
 export async function sendPushNotification(subscriber: PushSubscriptionJSON, payload: PushPayload, kind: keyof PushEvents): Promise<void> {
   try {
-    await webpush.sendNotification(
+    await sendNotification(
       { endpoint: subscriber.endpoint, keys: subscriber.keys },
       JSON.stringify(payload),
       {

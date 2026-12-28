@@ -14,8 +14,8 @@
     "clean:build": "rm -rf .nuxt .output"
   },
   "dependencies": {
-    "@dicebear/core": "^10.7.0",
-    "@dicebear/styles": "^10.6.0",
+    "@dicebear/core": "^11.2.1",
+    "@dicebear/styles": "^11.2.1",
     "@iconify-json/lucide": "^1.2.170",
     "@nuxt/content": "^3.17.1",
     "@nuxt/fonts": "^1.2.2",
@@ -27,11 +27,11 @@
     "livekit-server-sdk": "^2.21.0",
     "nuxt": "^4.7.1",
     "vue": "^3.5.48",
-    "web-push": "3.6.7"
+    "web-push": "4.0.0"
   },
   "devDependencies": {
     "@nuxt/eslint": "^1.17.0",
-    "@types/node": "^25.9.9",
+    "@types/node": "^26.6.12",
     "@types/web-push": "3.6.4",
     "eslint": "^10.17.0",
     "nuxt-file-storage": "^0.3.3",
