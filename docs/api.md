@@ -11,7 +11,7 @@ Unless marked *public*, an endpoint needs the caller's LiveKit token as `Authori
 - `POST /api/validate-username`: *public*. Checks a name is free (returning users are recognized by clientId) and not one the user list hides
 - `GET /api/room-presence`: *public*. Display names of the people in the room, for the join screen
 - `POST /api/whip-ingress`: Creates or returns the room's WHIP ingress (URL + stream key) for OBS
-- `POST /api/cleanup-room`: Removes participants that have been disconnected longer than `maxIdleMinutes`
+- `POST /api/compatible-video`: `{on}`. Marks the caller, in their participant metadata, as unable to play AV1, so everyone else publishes VP8
 
 ### Bots
 - `GET /api/bots`: *public*. Bot configurations from `content/bots/*.yaml`
@@ -44,7 +44,7 @@ Tokens are free to mint, so `server/utils/guards.ts` applies per-IP limits (in m
 | `/api/push/test` | 5 / minute |
 | `/api/broadcast-message` | 60 / minute |
 | `/api/upload` | 30 / 10 minutes, and 1GB / hour |
-| `/api/whip-ingress`, `/api/cleanup-room` | 10 / minute |
+| `/api/whip-ingress`, `/api/compatible-video` | 10 / minute |
 
 ## File uploads
 
@@ -71,4 +71,5 @@ uploads/
 - **Upload**: `POST /api/upload` with MIME validation and size limits
 - **Download**: `GET /api/download/[...path]` with original filename preservation
 - **Security**: Sanitized filenames, validated MIME types, absolute path resolution
+- **Expiry**: files older than 30 days are deleted (checked at startup and every 6 hours); `UPLOAD_MAX_AGE_DAYS` changes that, and 0 keeps them
 - **Environment**: Configurable storage location via `FILE_STORAGE_MOUNT` env variable

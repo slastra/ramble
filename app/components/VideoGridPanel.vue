@@ -44,13 +44,20 @@ const trackFor = (tile: VideoTileItem) =>
 const fullscreenId = ref<string | null>(null)
 const fullscreen = computed(() => tiles.value.find(tile => tile.id === fullscreenId.value))
 const isFullscreenOpen = computed({
-  get: () => !!fullscreen.value,
+  get: () => !!fullscreenId.value,
   set: (open: boolean) => {
     if (!open) fullscreenId.value = null
   }
 })
+// Someone changing video format drops their share for a moment, so give it one to come back
+const { start: closeSoon, stop: keepOpen } = useTimeoutFn(() => {
+  fullscreenId.value = null
+}, 1500, { immediate: false })
+const fullscreenLabel = ref('')
 watch(fullscreen, (tile) => {
-  if (!tile) fullscreenId.value = null
+  if (!tile) return closeSoon()
+  keepOpen()
+  fullscreenLabel.value = tile.label
 })
 
 const emptyTitle = computed(() => members.value.length <= 1 ? 'It\'s just you so far' : 'Nobody\'s on camera')
@@ -118,7 +125,7 @@ const emptyActions = computed(() => [
     <FullscreenVideoModal
       v-model:open="isFullscreenOpen"
       :track="fullscreen ? trackFor(fullscreen) : undefined"
-      :label="fullscreen?.label ?? ''"
+      :label="fullscreenLabel"
       :mirror="fullscreen?.kind === 'camera' && fullscreen.isLocal"
     />
   </div>

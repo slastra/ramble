@@ -112,6 +112,10 @@ export interface UseLiveKitRoomReturn {
   // Microphone loudness right now, 0..1. Not reactive: sample it from an animation frame
   getVoice: (identity: string) => Voice
 
+  // Video format: whether this browser asks everyone for VP8, and changing that
+  compatibleVideo: Readonly<Ref<boolean>>
+  setCompatibleVideo: (on: boolean) => Promise<void>
+
   // Headers for our own API, renewing the token when it's about to expire
   authHeaders: () => Promise<Record<string, string>>
 
@@ -345,7 +349,7 @@ export function useLiveKitRoom(options: UseLiveKitRoomOptions): UseLiveKitRoomRe
       body: {
         roomName: options.roomName,
         participantName: options.participantName,
-        participantMetadata: { ...options.participantMetadata, compatibleVideo: prefersCompatibleVideo() || undefined }
+        participantMetadata: { ...options.participantMetadata, compatibleVideo: compatibleVideo.value || undefined }
       }
     })
     token = response.token
@@ -365,6 +369,15 @@ export function useLiveKitRoom(options: UseLiveKitRoomOptions): UseLiveKitRoomRe
       current = await renewal
     }
     return { Authorization: `Bearer ${current}` }
+  }
+
+  // Ask everyone for VP8 (or stop asking), now and whenever this browser joins
+  const compatibleVideo = useLocalStorage('ramble-compatible-video', false)
+  async function setCompatibleVideo(on: boolean): Promise<void> {
+    if (compatibleVideo.value === on) return
+    compatibleVideo.value = on
+    if (!isConnected.value) return
+    await $fetch('/api/compatible-video', { method: 'POST', headers: await authHeaders(), body: { on } })
   }
 
   // Connection methods
@@ -552,6 +565,10 @@ export function useLiveKitRoom(options: UseLiveKitRoomOptions): UseLiveKitRoomRe
     getAudioTrack,
     getScreenShareAudioTrack,
     getVoice,
+
+    // Video format
+    compatibleVideo: readonly(compatibleVideo),
+    setCompatibleVideo,
 
     // Auth
     authHeaders,

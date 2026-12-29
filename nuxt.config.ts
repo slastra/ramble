@@ -47,6 +47,8 @@ export default defineNuxtConfig({
     vapidSubject: process.env.VAPID_SUBJECT || 'https://ramble.lastra.us',
     // Persistent server data (push subscriptions); a volume of its own in production
     dataDir: process.env.DATA_DIR || './.data/ramble',
+    // Days to keep files shared in the chat; 0 keeps them forever
+    uploadMaxAgeDays: Number(process.env.UPLOAD_MAX_AGE_DAYS ?? 30),
     // Shared secret ramble-daemon sends to /api/events; the stream is off when unset
     eventsToken: process.env.EVENTS_TOKEN || '',
     // Public keys that are exposed to the client

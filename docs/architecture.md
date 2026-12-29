@@ -52,9 +52,10 @@ DiceBear 11 generates every avatar in the browser from the lowercased name:
 ## Video format
 
 Cameras and screens are published as AV1. Some browsers claim AV1 and then decode nothing (Firefox on Linux with an NVIDIA driver, for one), so:
-- `useDecodeCheck` watches for video that keeps arriving with no frames decoded, and the tile offers "Switch and rejoin"
-- That browser remembers the choice (`ramble-compatible-video` in localStorage) and says so in its participant metadata when it joins
-- Everyone else publishes VP8 while it's in the room (`matchVideoCodec` in `useLiveKitRoom`)
+- `useDecodeCheck` watches for video that keeps arriving with no frames decoded
+- That browser remembers it (`ramble-compatible-video` in localStorage) and puts it in its participant metadata, through `/api/compatible-video` when it's already in the room
+- Everyone else publishes VP8 while it's there (`matchVideoCodec` in `useLiveKitRoom`), including what they were already sending. Nobody has to rejoin
+- Settings, Devices has a "Compatible video" switch to turn it on or off by hand
 
 LiveKit's own backup codec doesn't cover this: in our tests a viewer without AV1 waited for a VP8 copy that was never sent.
 
@@ -64,6 +65,6 @@ LiveKit's own backup codec doesn't cover this: in our tests a viewer without AV1
   - `chat.ts` - Chat message interfaces and conversion utilities
   - `ingress.ts` - WHIP ingress request/response interfaces
   - `index.ts` - Re-exports
-- `/shared/utils/` - Helpers used on both sides (`participants.ts` reserved identities, `messageContent.ts` attachment parsing, `fileTypes.ts` upload types and limits)
+- `/shared/utils/` - Helpers used on both sides (`participants.ts` reserved identities, `messageContent.ts` attachment parsing, `fileTypes.ts` upload types and limits, `compatibleVideo.ts`)
 - `/server/types/` - Server-only type definitions (`openrouter.ts`, `h3.d.ts` event context)
 - `/server/utils/` - Server utilities: LiveKit client singleton, OpenRouter, bot context, message bus, `guards.ts` (rate limits, room checks)

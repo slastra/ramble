@@ -56,13 +56,24 @@ const { speaking } = useSpeakingLevel(liveKitRoom, () => props.identity, () => h
 const tile = useTemplateRef<HTMLElement>('tile')
 const hovered = useElementHover(tile)
 
-// Video that arrives but can't be decoded: offer the format this browser can handle
+// Video that arrives but can't be decoded. When it's AV1, ask everyone for VP8; their
+// republished video replaces this track. Anything else, or no change, needs a person.
+const SWITCH_TIMEOUT_MS = 15_000
 const { failedCodec } = useDecodeCheck(() => showVideo.value ? props.track : undefined)
-async function useCompatibleVideo() {
-  setCompatibleVideo(true)
-  await liveKitRoom.disconnect()
-  await liveKitRoom.connect().catch(() => {})
-}
+const isSwitching = ref(false)
+const { start: giveUpLater, stop: stopWaiting } = useTimeoutFn(() => {
+  isSwitching.value = false
+}, SWITCH_TIMEOUT_MS, { immediate: false })
+watch(failedCodec, (codec) => {
+  stopWaiting()
+  isSwitching.value = codec === 'AV1'
+  if (!isSwitching.value) return
+  giveUpLater()
+  liveKitRoom.setCompatibleVideo(true).catch((error) => {
+    console.error('[VideoTile] Failed to ask for VP8:', error)
+    isSwitching.value = false
+  })
+})
 
 // Plate and buttons sit on top of video, so they carry their own dark backing
 const overlayButton = 'bg-black/55 text-white hover:bg-black/75 backdrop-blur-sm'
@@ -107,14 +118,17 @@ const overlayButton = 'bg-black/55 text-white hover:bg-black/75 backdrop-blur-sm
       data-tile-ignore
       class="absolute inset-0 grid cursor-default place-items-center overflow-y-auto bg-black/80 p-4 text-center text-white"
     >
-      <div class="max-w-xs space-y-3">
+      <div v-if="isSwitching" class="flex items-center gap-2 text-sm">
+        <UIcon name="i-lucide-loader-circle" class="size-4 animate-spin" />
+        Changing video format…
+      </div>
+      <div v-else class="max-w-xs space-y-2">
         <p class="font-medium">
-          This browser can't play {{ isLocal ? 'your' : `${name}'s` }} video
+          This browser can't play {{ name }}'s video
         </p>
         <p class="text-sm text-white/70">
-          The {{ failedCodec }} video is arriving, but nothing comes out of the decoder. Switching formats usually fixes it and rejoins the room.
+          It's arriving as {{ failedCodec }}, but nothing comes out of the decoder. Ask {{ name }} to reload Ramble, or try another browser.
         </p>
-        <UButton label="Switch and rejoin" icon="i-lucide-refresh-cw" @click="useCompatibleVideo" />
       </div>
     </div>
 

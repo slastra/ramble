@@ -3,14 +3,16 @@
 Notable changes to Ramble, newest first.
 
 **December 2026: polish:**
-- **Video that won't play**: a browser that can't decode AV1 is told so and can switch the room to VP8 in one click.
+- **Video that won't play**: when a browser can't decode AV1, everyone switches to VP8 by themselves, without anyone leaving the room.
 - **Calls over ten minutes**: uploads, bots and notifications used to fail quietly once the room token expired. It now renews itself.
 - **Chat**: paste or drop files anywhere, real upload progress, an image viewer, "Not sent / Try again" on failed messages, an unread count on phones and in the tab title, and typing indicators that can't get stuck.
 - **Losing the room**: clear reasons (removed, joined elsewhere, connection lost) with a Rejoin button, instead of an endless "Joining…".
 - **Video**: bigger pictures in the tiling, a true fullscreen button, an avatar until the first frame arrives, and a prompt when the browser blocks sound.
-- **Who's talking**: ripples shaped by the voice around an avatar, waves along the bottom of a video, and live bars by the name.
+- **Who's talking**: ripples shaped by the voice around an avatar, waves along the bottom of a video, and live bars by the name. Full screen shows a row of whoever has their mic on.
 - **Sounds**: the volume and the sounds you pick are respected, and sending a message plays its sound.
 - **Downloads**: seeking in audio and video, SVG images, and `.jpeg` uploads that no longer 404.
+- **Shared files expire**: after 30 days by default (`UPLOAD_MAX_AGE_DAYS`). A fresh server also creates its uploads folder, which used to make every upload fail.
+- **Tests**: `pnpm test:e2e` runs the app in real browsers against its own LiveKit server.
 - **Lighter**: much less CPU for idle rooms and voice levels.
 - **Dependencies**: Nuxt 4.7, Nuxt UI 4.13, livekit-client 2.26, DiceBear 11, web-push 4.
 

@@ -6,6 +6,8 @@ import type { Voice } from '../composables/useAudioLevelMonitoring'
 // of their face. The parent calls draw() on each frame, so nothing here is reactive.
 const props = defineProps<{
   around: 'avatar' | 'video'
+  // Avatar width in px, when it isn't the tile's; rings then stay inside the canvas
+  avatarSize?: number
 }>()
 
 // Back to front: how far each layer reaches, how solid it is, how fast and which way it drifts
@@ -51,21 +53,22 @@ function curve(context: CanvasRenderingContext2D, points: Point[], closed: boole
 
 function drawRipples(context: CanvasRenderingContext2D, { level, bands }: Voice, w: number, h: number, still: boolean) {
   // Avatars are size-20, or size-24 from the sm breakpoint
-  const radius = window.innerWidth >= 640 ? 48 : 40
+  const radius = props.avatarSize ? props.avatarSize / 2 : window.innerWidth >= 640 ? 48 : 40
   const room = Math.max(24, Math.min(w, h) * 0.42 - radius)
 
   if (!still && level - hover > BURST && time - lastRing > RING_GAP_MS) {
     rings.push({ born: time, strength: level })
     lastRing = time
   }
+  const ringsEnd = props.avatarSize ? Math.min(w, h) / 2 - 2 : Math.hypot(w, h) / 2
   rings = rings.filter(ring => time - ring.born < RING_MS)
   for (const { born, strength } of rings) {
     const age = (time - born) / RING_MS
     context.globalAlpha = 0.55 * strength * (1 - age) ** 2
     context.lineWidth = 1 + 3 * (1 - age)
     context.beginPath()
-    // Fast off the avatar, easing out toward the tile's corners
-    context.arc(w / 2, h / 2, radius + (Math.hypot(w, h) / 2 - radius) * (1 - (1 - age) ** 2), 0, Math.PI * 2)
+    // Fast off the avatar, easing out toward the corners
+    context.arc(w / 2, h / 2, radius + (ringsEnd - radius) * (1 - (1 - age) ** 2), 0, Math.PI * 2)
     context.stroke()
   }
 

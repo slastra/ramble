@@ -9,7 +9,8 @@
     "preview": "nuxt preview",
     "postinstall": "nuxt prepare",
     "lint": "eslint . --fix",
-    "typecheck": "nuxt typecheck",
+    "typecheck": "nuxt typecheck && tsc -p e2e",
+    "test:e2e": "NITRO_PRESET=bun nuxt build && playwright test",
     "clean": "rm -rf .nuxt .output node_modules/.cache",
     "clean:build": "rm -rf .nuxt .output"
   },
@@ -31,6 +32,7 @@
   },
   "devDependencies": {
     "@nuxt/eslint": "^1.17.0",
+    "@playwright/test": "^1.66.1",
     "@types/node": "^26.6.12",
     "@types/web-push": "3.6.4",
     "eslint": "^10.17.0",

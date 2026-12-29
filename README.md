@@ -54,7 +54,7 @@ Ramble is built with Nuxt 4 and LiveKit. People join with just a name, talk over
 
 ### User experience
 - **Media Controls**: Intuitive controls for camera, microphone, and screen sharing
-- **Audio Level Monitoring**: Real-time audio level visualization
+- **Who's Talking**: Ripples around an avatar and waves over a video, shaped by the voice
 - **Sound Notifications**: Customizable sound effects for chat events (messages, joins, leaves, AI responses)
 - **Browser Notifications**: Web Push for new messages and joins, per device and opt-in (Settings > Notifications). Arrives with Ramble closed; inside the room, only while its tab is in the background. iPhone/iPad need Ramble added to the Home Screen first
 - **Connection Status**: A dot on the logo (hover for details, including desktop-notification status)
@@ -62,7 +62,7 @@ Ramble is built with Nuxt 4 and LiveKit. People join with just a name, talk over
 - **Responsive Design**: Mobile-friendly interface with Nuxt UI v4 components
 - **Attachments**: Paste, drop anywhere or pick files, with upload progress
 - **Rich Media Display**: Inline preview for images, video, and audio files
-- **Fullscreen Video**: Immersive fullscreen viewer with overlayed controls for video streams
+- **Fullscreen Video**: Immersive fullscreen viewer with fading controls and a row showing who's talking
 - **Video Quality Stats**: Real-time statistics overlay showing resolution, framerate, and bitrate
 - **Grouped Messages**: Runs from the same sender share one avatar and header (Nuxt UI `UChatMessage`)
 - **Jump to Latest**: Reading older messages keeps your place; new ones are counted on a "3 new" button instead of yanking the view
@@ -150,7 +150,10 @@ pnpm run build       # Production build
 pnpm run preview     # Preview production
 pnpm run typecheck   # TypeScript checking
 pnpm run lint        # ESLint with auto-fix
+pnpm run test:e2e    # Build, then browser tests
 ```
+
+The browser tests need Bun and Google Chrome. Each worker starts its own app and LiveKit server (downloaded once) on local ports with a throwaway folder, and ignores `.env`, so they never touch a real room.
 
 [docs/changelog.md](docs/changelog.md) has the history of notable changes.
 

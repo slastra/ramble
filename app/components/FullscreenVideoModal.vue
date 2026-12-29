@@ -7,6 +7,12 @@ defineProps<{
   mirror?: boolean
 }>()
 
+// Whoever could be talking, since their tiles are out of sight
+const liveKitRoom = injectRoomContext(LiveKitRoomKey)
+const people = computed(() => [liveKitRoom.localParticipant.value, ...liveKitRoom.remoteParticipants.value]
+  .filter(person => person !== null)
+  .filter(person => person.isMicrophoneEnabled && !isHiddenFromChat(person.identity)))
+
 const open = defineModel<boolean>('open', { required: true })
 
 // This fills the window; the browser's own full screen hides everything else too
@@ -37,7 +43,7 @@ const button = 'bg-black/55 text-white hover:bg-black/75 backdrop-blur-sm'
       <div ref="stage" class="relative size-full bg-black" :class="idle && 'cursor-none'">
         <BlurFillVideo :track="track" :mirror="mirror" />
 
-        <div class="absolute inset-x-4 top-4 flex items-center gap-2 transition-opacity duration-300 focus-within:opacity-100" :class="idle && 'opacity-0'">
+        <div class="absolute inset-x-4 top-4 flex items-center gap-2 transition-opacity duration-300 has-focus-visible:opacity-100" :class="idle && 'opacity-0'">
           <span class="truncate rounded-md px-2 py-1 text-sm font-medium" :class="button">{{ label }}</span>
           <VideoStats :track="track" />
           <div class="ms-auto flex gap-2">
@@ -65,6 +71,16 @@ const button = 'bg-black/55 text-white hover:bg-black/75 backdrop-blur-sm'
               @click="open = false"
             />
           </div>
+        </div>
+
+        <div v-if="people.length" class="pointer-events-none absolute inset-x-4 bottom-6 flex flex-wrap justify-center gap-10">
+          <SpeakerBubble
+            v-for="person in people"
+            :key="person.identity"
+            :identity="person.identity"
+            :name="person.name"
+            :hide-quiet="idle"
+          />
         </div>
       </div>
     </template>

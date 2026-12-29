@@ -17,6 +17,7 @@ VAPID_PRIVATE_KEY=...                    #   notifications are off when unset
 VAPID_SUBJECT=https://ramble.lastra.us   # Contact for the push services
 DATA_DIR=/app/data                       # Push subscriptions; needs a persistent volume
 FILE_STORAGE_MOUNT=./uploads             # File storage directory (optional, defaults to ./uploads)
+UPLOAD_MAX_AGE_DAYS=30                   # Shared files are deleted after this many days; 0 keeps them
 EVENTS_TOKEN=long-random-string          # ramble-daemon's key to /api/events (stream is off when unset)
 NUXT_PUBLIC_DAEMON_URL=http://localhost:9001   # Local ramble-daemon (optional)
 NUXT_PUBLIC_DAEMON_ENABLED=true

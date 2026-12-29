@@ -23,6 +23,14 @@ const selectedCamera = deviceModel('videoInput', liveKitRoom.selectedCamera)
 const selectedMicrophone = deviceModel('audioInput', liveKitRoom.selectedMicrophone)
 const selectedSpeaker = deviceModel('audioOutput', liveKitRoom.selectedSpeaker)
 
+async function setCompatibleVideo(on: boolean) {
+  try {
+    await liveKitRoom.setCompatibleVideo(on)
+  } catch {
+    toast.add({ title: 'Couldn\'t change the video format', description: 'It will apply the next time you join.', icon: 'i-lucide-circle-alert', color: 'warning' })
+  }
+}
+
 // WHIP Ingress management
 const ingressInfo = ref<IngressInfo | null>(null)
 const isLoadingIngress = ref(false)
@@ -143,6 +151,13 @@ const copyToClipboard = async (text: string, label: string) => {
           icon="i-lucide-plug-zap"
           title="No devices yet"
           description="Turn on your camera or microphone once so the browser lists your devices."
+        />
+
+        <USwitch
+          :model-value="liveKitRoom.compatibleVideo.value"
+          label="Compatible video"
+          description="For browsers that can't play AV1. Everyone sends you VP8 instead, which needs more bandwidth. Turns on by itself when it's needed."
+          @update:model-value="setCompatibleVideo"
         />
 
         <p class="text-xs text-dimmed">
