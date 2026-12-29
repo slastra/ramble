@@ -143,7 +143,8 @@ const overlayButton = 'bg-black/55 text-white hover:bg-black/75 backdrop-blur-sm
         :class="speaking ? 'text-primary' : 'text-white/60'"
         aria-hidden="true"
       >
-        <span v-for="bar in 3" :key="bar" class="h-full w-[3px] scale-y-20 rounded-full bg-current" />
+        <!-- will-change: without a layer each, Chrome leaves slivers of a tall bar behind as it shrinks -->
+        <span v-for="bar in 3" :key="bar" class="h-full w-[3px] scale-y-20 rounded-full bg-current will-change-[scale]" />
       </span>
       <span class="truncate">{{ label }}</span>
       <UTooltip v-if="poorConnection" text="Weak connection">

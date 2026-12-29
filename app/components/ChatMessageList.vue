@@ -39,10 +39,16 @@ const content = ref<HTMLElement>()
 const isAtBottom = ref(true)
 const unreadCount = ref(0)
 
+// Only scrolling up stops the following: on the way down (our own smooth scroll) there's
+// still a distance to go, and a message landing then has to be followed too
+let lastTop = 0
 function measure() {
   const el = viewport.value
   if (!el) return
-  isAtBottom.value = el.scrollHeight - el.scrollTop - el.clientHeight < BOTTOM_THRESHOLD_PX
+  const nearBottom = el.scrollHeight - el.scrollTop - el.clientHeight < BOTTOM_THRESHOLD_PX
+  if (nearBottom) isAtBottom.value = true
+  else if (el.scrollTop < lastTop) isAtBottom.value = false
+  lastTop = el.scrollTop
   if (isAtBottom.value) unreadCount.value = 0
 }
 

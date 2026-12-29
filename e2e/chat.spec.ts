@@ -94,3 +94,23 @@ test('phones count what arrives while the chat is closed', async ({ join }) => {
   await button(mo, 'Open chat, 2 new').click()
   await expect(mo).toHaveTitle('Ramble')
 })
+
+test('the chat keeps up with a burst of tall messages, and stays put for someone reading back', async ({ join }) => {
+  const ann = await join('Ann')
+  const ben = await join('Ben')
+  const jump = ann.locator('[aria-label*="latest"]')
+
+  for (let i = 1; i <= 6; i++) {
+    await say(ben, `${i} ${'a long story about nothing much '.repeat(12)}`)
+    await ann.waitForTimeout(120)
+  }
+  await expect(ann.getByText(/^6 a long story/)).toBeInViewport({ ratio: 1 })
+  await expect(jump).toHaveCount(0)
+
+  await ann.getByText(/^6 a long story/).hover()
+  await ann.mouse.wheel(0, -600)
+  await expect(jump).toBeVisible()
+  await say(ben, 'one more')
+  await expect(ann.getByText('1 new')).toBeVisible()
+  await expect(ann.getByText('one more', { exact: true })).not.toBeInViewport()
+})
