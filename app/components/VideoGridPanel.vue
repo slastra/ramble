@@ -69,8 +69,8 @@ const emptyDescription = computed(() => {
 })
 
 const emptyActions = computed(() => [
-  { label: 'Turn on camera', icon: 'i-lucide-video', onClick: () => setCamera(true) },
-  { label: 'Share screen', icon: 'i-lucide-screen-share', color: 'neutral' as const, variant: 'subtle' as const, onClick: () => setScreenShare(true) }
+  { label: 'Turn on camera', icon: 'i-ri-video-on-line', onClick: () => setCamera(true) },
+  { label: 'Share screen', icon: 'i-ri-share-forward-box-line', color: 'neutral' as const, variant: 'subtle' as const, onClick: () => setScreenShare(true) }
 ])
 </script>
 

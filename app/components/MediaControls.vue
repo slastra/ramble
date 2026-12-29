@@ -58,7 +58,7 @@ const screenOn = computed(() => liveKitRoom.isScreenShareEnabled.value)
     <UFieldGroup>
       <UTooltip :text="micOn ? 'Mute microphone' : 'Unmute microphone'" :kbds="['meta', 'd']">
         <UButton
-          :icon="micOn ? 'i-lucide-mic' : 'i-lucide-mic-off'"
+          :icon="micOn ? 'i-ri-mic-line' : 'i-ri-mic-off-line'"
           :color="micOn ? 'primary' : 'neutral'"
           :variant="micOn ? 'soft' : 'subtle'"
           :aria-pressed="micOn"
@@ -68,7 +68,7 @@ const screenOn = computed(() => liveKitRoom.isScreenShareEnabled.value)
       </UTooltip>
       <UDropdownMenu :items="audioMenu" :content="{ align: 'end' }" @update:open="refreshOnOpen">
         <UButton
-          icon="i-lucide-chevron-down"
+          icon="i-ri-arrow-down-s-line"
           :color="micOn ? 'primary' : 'neutral'"
           :variant="micOn ? 'soft' : 'subtle'"
           aria-label="Audio devices"
@@ -80,7 +80,7 @@ const screenOn = computed(() => liveKitRoom.isScreenShareEnabled.value)
     <UFieldGroup>
       <UTooltip :text="cameraOn ? 'Turn off camera' : 'Turn on camera'" :kbds="['meta', 'e']">
         <UButton
-          :icon="cameraOn ? 'i-lucide-video' : 'i-lucide-video-off'"
+          :icon="cameraOn ? 'i-ri-video-on-line' : 'i-ri-video-off-line'"
           :color="cameraOn ? 'primary' : 'neutral'"
           :variant="cameraOn ? 'soft' : 'subtle'"
           :aria-pressed="cameraOn"
@@ -90,7 +90,7 @@ const screenOn = computed(() => liveKitRoom.isScreenShareEnabled.value)
       </UTooltip>
       <UDropdownMenu :items="videoMenu" :content="{ align: 'end' }" @update:open="refreshOnOpen">
         <UButton
-          icon="i-lucide-chevron-down"
+          icon="i-ri-arrow-down-s-line"
           :color="cameraOn ? 'primary' : 'neutral'"
           :variant="cameraOn ? 'soft' : 'subtle'"
           aria-label="Cameras"
@@ -101,7 +101,7 @@ const screenOn = computed(() => liveKitRoom.isScreenShareEnabled.value)
 
     <UTooltip :text="screenOn ? 'Stop sharing' : 'Share your screen'">
       <UButton
-        :icon="screenOn ? 'i-lucide-screen-share-off' : 'i-lucide-screen-share'"
+        :icon="screenOn ? 'i-ri-stop-circle-line' : 'i-ri-share-forward-box-line'"
         :color="screenOn ? 'primary' : 'neutral'"
         :variant="screenOn ? 'soft' : 'subtle'"
         :aria-pressed="screenOn"

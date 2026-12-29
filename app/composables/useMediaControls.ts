@@ -19,7 +19,7 @@ export function useMediaControls(liveKitRoom: UseLiveKitRoomReturn) {
       toast.add({
         title: `Couldn't ${what}`,
         description: error instanceof Error ? error.message : undefined,
-        icon: 'i-lucide-circle-alert',
+        icon: 'i-ri-error-warning-line',
         color: 'error'
       })
     }

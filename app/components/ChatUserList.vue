@@ -33,16 +33,16 @@ const isTyping = (name: string) => liveKitChat?.typingUsers.value?.includes(name
           <div class="flex items-center gap-1.5 text-dimmed">
             <UIcon
               v-if="member.participant.isScreenShareEnabled"
-              name="i-lucide-screen-share"
+              name="i-ri-share-forward-box-line"
               class="size-4 text-primary"
             />
             <UIcon
               v-if="member.participant.isCameraEnabled"
-              name="i-lucide-video"
+              name="i-ri-video-on-line"
               class="size-4 text-primary"
             />
             <UIcon
-              :name="member.participant.isMicrophoneEnabled ? 'i-lucide-mic' : 'i-lucide-mic-off'"
+              :name="member.participant.isMicrophoneEnabled ? 'i-ri-mic-line' : 'i-ri-mic-off-line'"
               :class="['size-4', member.participant.isMicrophoneEnabled && 'text-primary']"
             />
           </div>
@@ -64,7 +64,7 @@ const isTyping = (name: string) => liveKitChat?.typingUsers.value?.includes(name
           <UUser
             :name="bot.name"
             :description="isTyping(bot.name) ? 'typing…' : bot.role"
-            :avatar="{ ...avatar(bot.name, 'bot'), class: 'rounded-md' }"
+            :avatar="{ ...avatar(bot.name, 'bot'), class: 'rounded-sm' }"
             size="sm"
           />
           <USwitch

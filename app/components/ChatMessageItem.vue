@@ -95,7 +95,7 @@ const prose = [
           :src="avatarUrl"
           :alt="message.userName"
           size="md"
-          :class="isAIMessage ? 'rounded-lg' : ''"
+          :class="isAIMessage ? 'rounded-sm' : ''"
         />
         <span v-else class="w-8 shrink-0" />
       </template>
@@ -126,7 +126,7 @@ const prose = [
     </UChatMessage>
 
     <div v-if="failed" class="flex items-center justify-end gap-1.5 pb-1 text-xs text-error" role="alert">
-      <UIcon name="i-lucide-circle-alert" class="size-3.5" />
+      <UIcon name="i-ri-error-warning-line" class="size-3.5" />
       Not sent
       <UButton
         label="Try again"

@@ -14,7 +14,7 @@ function sizeOf({ size }: ChatAttachment): string {
   return `${(size / 1024 / 1024).toFixed(1)} MB`
 }
 
-const iconOf = ({ type }: ChatAttachment) => type === 'archive' ? 'i-lucide-file-archive' : 'i-lucide-file-text'
+const iconOf = ({ type }: ChatAttachment) => type === 'archive' ? 'i-ri-file-zip-line' : 'i-ri-file-text-line'
 const formatOf = ({ originalName }: ChatAttachment) => originalName.split('.').pop()?.toUpperCase() ?? 'FILE'
 
 const viewing = shallowRef<ChatAttachment | null>(null)
@@ -74,7 +74,7 @@ const isViewerOpen = computed({
           <span class="block truncate text-sm font-medium text-highlighted">{{ attachment.originalName }}</span>
           <span class="block text-xs text-muted">{{ formatOf(attachment) }} · {{ sizeOf(attachment) }}</span>
         </span>
-        <UIcon name="i-lucide-download" class="size-4 shrink-0 text-dimmed" />
+        <UIcon name="i-ri-download-line" class="size-4 shrink-0 text-dimmed" />
       </a>
     </template>
 
@@ -97,13 +97,13 @@ const isViewerOpen = computed({
               :to="downloadOf(viewing)"
               external
               :download="viewing.originalName"
-              icon="i-lucide-download"
+              icon="i-ri-download-line"
               label="Download"
               size="sm"
               color="neutral"
             />
             <UButton
-              icon="i-lucide-x"
+              icon="i-ri-close-line"
               size="sm"
               color="neutral"
               aria-label="Close"

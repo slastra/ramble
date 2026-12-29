@@ -209,7 +209,7 @@ function useSuggestion(suggestion: string) {
                 v-model="state.name"
                 placeholder="What should we call you?"
                 aria-label="Your Name"
-                :icon="avatarPreview ? undefined : 'i-lucide-user-round'"
+                :icon="avatarPreview ? undefined : 'i-ri-user-line'"
                 :avatar="avatarPreview ? { src: avatarPreview, alt: '' } : undefined"
                 size="xl"
                 autofocus
@@ -237,7 +237,7 @@ function useSuggestion(suggestion: string) {
             <UButton
               type="submit"
               label="Join Chat"
-              trailing-icon="i-lucide-arrow-right"
+              trailing-icon="i-ri-arrow-right-line"
               size="xl"
               block
               :loading="loading"

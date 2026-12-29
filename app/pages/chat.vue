@@ -154,8 +154,8 @@ const problem = computed((): { title: string, description: string } | null => {
 })
 const rejoin = () => liveKitRoom.connect().catch(() => {})
 const problemActions = computed(() => [
-  { label: liveKitRoom.disconnectReason.value === null ? 'Try again' : 'Rejoin', icon: 'i-lucide-refresh-cw', onClick: rejoin },
-  { label: 'Back', icon: 'i-lucide-arrow-left', color: 'neutral' as const, variant: 'subtle' as const, to: '/' }
+  { label: liveKitRoom.disconnectReason.value === null ? 'Try again' : 'Rejoin', icon: 'i-ri-refresh-line', onClick: rejoin },
+  { label: 'Back', icon: 'i-ri-arrow-left-line', color: 'neutral' as const, variant: 'subtle' as const, to: '/' }
 ])
 
 // Back online after losing the connection: rejoin without being asked
@@ -239,7 +239,7 @@ async function leave() {
                 <UButton
                   color="neutral"
                   variant="ghost"
-                  :icon="soundsEnabled ? 'i-lucide-bell' : 'i-lucide-bell-off'"
+                  :icon="soundsEnabled ? 'i-ri-notification-3-line' : 'i-ri-notification-off-line'"
                   :aria-pressed="!soundsEnabled"
                   aria-label="Sounds"
                   @click="soundsEnabled = !soundsEnabled"
@@ -249,7 +249,7 @@ async function leave() {
                 <UButton
                   color="neutral"
                   variant="ghost"
-                  icon="i-lucide-log-out"
+                  icon="i-ri-logout-box-r-line"
                   aria-label="Leave the room"
                   @click="leave"
                 />
@@ -280,7 +280,7 @@ async function leave() {
                 <UButton
                   color="neutral"
                   variant="ghost"
-                  icon="i-lucide-message-circle"
+                  icon="i-ri-chat-3-line"
                   :aria-label="unread > 0 ? `Open chat, ${unread} new` : 'Open chat'"
                   @click="isChatVisible = true"
                 />
@@ -304,7 +304,7 @@ async function leave() {
                   <UButton
                     color="neutral"
                     variant="ghost"
-                    icon="i-lucide-settings"
+                    icon="i-ri-settings-3-line"
                     aria-label="Settings"
                     @click="isSettingsOpen = true"
                   />
@@ -318,7 +318,7 @@ async function leave() {
           <!-- Browsers hold audio until the page is clicked, e.g. after a reload -->
           <UAlert
             v-if="liveKitRoom.isAudioBlocked.value"
-            icon="i-lucide-volume-x"
+            icon="i-ri-volume-mute-line"
             color="warning"
             variant="subtle"
             title="Your browser is holding the sound"
@@ -340,7 +340,7 @@ async function leave() {
       <UEmpty
         v-if="problem"
         variant="naked"
-        icon="i-lucide-unplug"
+        icon="i-ri-link-unlink"
         :title="problem.title"
         :description="problem.description"
         :actions="problemActions"

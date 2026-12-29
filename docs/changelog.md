@@ -3,9 +3,10 @@
 Notable changes to Ramble, newest first.
 
 **December 2026: polish:**
+- **New look**: Nuxt UI's Iris theme. Violet on mauve, outlined buttons, Manrope and Remix icons.
 - **Video that won't play**: when a browser can't decode AV1, everyone switches to VP8 by themselves, without anyone leaving the room.
 - **Calls over ten minutes**: uploads, bots and notifications used to fail quietly once the room token expired. It now renews itself.
-- **Chat**: paste or drop files anywhere, real upload progress, an image viewer, "Not sent / Try again" on failed messages, an unread count on phones and in the tab title, and typing indicators that can't get stuck.
+- **Chat**: paste or drop files anywhere, real upload progress, an image viewer, "Not sent / Try again" on failed messages, an unread count on phones and in the tab title, and typing indicators that can't get stuck. It keeps up when several messages land at once.
 - **Losing the room**: clear reasons (removed, joined elsewhere, connection lost) with a Rejoin button, instead of an endless "Joining…".
 - **Video**: bigger pictures in the tiling, a true fullscreen button, an avatar until the first frame arrives, and a prompt when the browser blocks sound.
 - **Who's talking**: ripples shaped by the voice around an avatar, waves along the bottom of a video, and live bars by the name. Full screen shows a row of whoever has their mic on.

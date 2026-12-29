@@ -16,7 +16,7 @@ const notificationsOn = computed({
     const change = on ? enable() : disable()
     change.catch((error) => {
       console.error('[Notifications] Failed to change:', error)
-      toast.add({ title: 'Couldn\'t change notifications', description: 'Please try again.', icon: 'i-lucide-bell-off', color: 'error' })
+      toast.add({ title: 'Couldn\'t change notifications', description: 'Please try again.', icon: 'i-ri-notification-off-line', color: 'error' })
     })
   }
 })
@@ -37,9 +37,9 @@ async function test() {
   testing.value = true
   try {
     await sendTest()
-    toast.add({ title: 'Test sent', description: 'Switch to another window or tab to see it.', icon: 'i-lucide-send', color: 'success' })
+    toast.add({ title: 'Test sent', description: 'Switch to another window or tab to see it.', icon: 'i-ri-send-plane-line', color: 'success' })
   } catch {
-    toast.add({ title: 'Couldn\'t send a test', description: 'Turn notifications off and on again, then retry.', icon: 'i-lucide-bell-off', color: 'error' })
+    toast.add({ title: 'Couldn\'t send a test', description: 'Turn notifications off and on again, then retry.', icon: 'i-ri-notification-off-line', color: 'error' })
   } finally {
     testing.value = false
   }
@@ -50,7 +50,7 @@ async function test() {
   <div class="space-y-5">
     <UAlert
       v-if="support === 'unsupported'"
-      icon="i-lucide-bell-off"
+      icon="i-ri-notification-off-line"
       color="neutral"
       variant="subtle"
       :title="needsHomeScreen ? 'Add Ramble to your Home Screen first' : 'This browser can\'t show notifications'"
@@ -61,7 +61,7 @@ async function test() {
 
     <UAlert
       v-else-if="support === 'unconfigured'"
-      icon="i-lucide-bell-off"
+      icon="i-ri-notification-off-line"
       color="neutral"
       variant="subtle"
       title="Notifications aren't set up on this server"
@@ -70,7 +70,7 @@ async function test() {
     <template v-else>
       <UAlert
         v-if="permission === 'denied'"
-        icon="i-lucide-bell-off"
+        icon="i-ri-notification-off-line"
         color="warning"
         variant="subtle"
         title="Notifications are blocked for this site"
@@ -93,7 +93,7 @@ async function test() {
 
         <UButton
           label="Send a test"
-          icon="i-lucide-send"
+          icon="i-ri-send-plane-line"
           color="neutral"
           variant="subtle"
           size="sm"

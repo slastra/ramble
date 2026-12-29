@@ -1,7 +1,7 @@
 <script setup lang="ts">
 const colorMode = useColorMode()
 
-const color = computed(() => colorMode.value === 'dark' ? '#1c1917' : 'white')
+const color = computed(() => colorMode.value === 'dark' ? '#1D161E' : '#FAFAFA')
 
 useHead({
   meta: [

@@ -27,7 +27,7 @@ async function setCompatibleVideo(on: boolean) {
   try {
     await liveKitRoom.setCompatibleVideo(on)
   } catch {
-    toast.add({ title: 'Couldn\'t change the video format', description: 'It will apply the next time you join.', icon: 'i-lucide-circle-alert', color: 'warning' })
+    toast.add({ title: 'Couldn\'t change the video format', description: 'It will apply the next time you join.', icon: 'i-ri-error-warning-line', color: 'warning' })
   }
 }
 
@@ -39,10 +39,10 @@ const showStreamKey = ref(false)
 const toast = useToast()
 
 const tabs = [
-  { label: 'Devices', icon: 'i-lucide-headphones', value: 'devices', slot: 'devices' as const },
-  { label: 'Sounds', icon: 'i-lucide-bell', value: 'sounds', slot: 'sounds' as const },
-  { label: 'Notifications', icon: 'i-lucide-smartphone', value: 'notifications', slot: 'notifications' as const },
-  { label: 'Streaming', icon: 'i-lucide-radio', value: 'streaming', slot: 'streaming' as const }
+  { label: 'Devices', icon: 'i-ri-headphone-line', value: 'devices', slot: 'devices' as const },
+  { label: 'Sounds', icon: 'i-ri-notification-3-line', value: 'sounds', slot: 'sounds' as const },
+  { label: 'Notifications', icon: 'i-ri-smartphone-line', value: 'notifications', slot: 'notifications' as const },
+  { label: 'Streaming', icon: 'i-ri-broadcast-line', value: 'streaming', slot: 'streaming' as const }
 ]
 const activeTab = ref('devices')
 
@@ -84,7 +84,7 @@ const copyToClipboard = async (text: string, label: string) => {
     toast.add({
       title: 'Copied',
       description: `${label} copied to clipboard`,
-      icon: 'i-lucide-check',
+      icon: 'i-ri-check-line',
       color: 'success'
     })
   } catch (error) {
@@ -92,7 +92,7 @@ const copyToClipboard = async (text: string, label: string) => {
     toast.add({
       title: 'Error',
       description: 'Failed to copy to clipboard',
-      icon: 'i-lucide-x',
+      icon: 'i-ri-close-line',
       color: 'error'
     })
   }
@@ -117,7 +117,7 @@ const copyToClipboard = async (text: string, label: string) => {
             :items="cameras.map(cam => ({ value: cam.deviceId, label: cam.label || `Camera ${cam.deviceId.slice(0, 8)}` }))"
             value-key="value"
             placeholder="Select camera"
-            icon="i-lucide-video"
+            icon="i-ri-video-on-line"
             class="w-full"
           />
         </UFormField>
@@ -128,7 +128,7 @@ const copyToClipboard = async (text: string, label: string) => {
             :items="microphones.map(mic => ({ value: mic.deviceId, label: mic.label || `Microphone ${mic.deviceId.slice(0, 8)}` }))"
             value-key="value"
             placeholder="Select microphone"
-            icon="i-lucide-mic"
+            icon="i-ri-mic-line"
             class="w-full"
           />
         </UFormField>
@@ -139,7 +139,7 @@ const copyToClipboard = async (text: string, label: string) => {
             :items="speakers.map(speaker => ({ value: speaker.deviceId, label: speaker.label || `Speaker ${speaker.deviceId.slice(0, 8)}` }))"
             value-key="value"
             placeholder="Select speaker"
-            icon="i-lucide-volume-2"
+            icon="i-ri-volume-up-line"
             class="w-full"
           />
         </UFormField>
@@ -148,7 +148,7 @@ const copyToClipboard = async (text: string, label: string) => {
           v-if="cameras.length === 0 && microphones.length === 0"
           variant="naked"
           size="sm"
-          icon="i-lucide-plug-zap"
+          icon="i-ri-plug-line"
           title="No devices yet"
           description="Turn on your camera or microphone once so the browser lists your devices."
         />
@@ -181,7 +181,7 @@ const copyToClipboard = async (text: string, label: string) => {
         </p>
 
         <div v-if="isLoadingIngress" class="flex items-center gap-2 text-sm text-muted">
-          <UIcon name="i-lucide-loader-circle" class="animate-spin" />
+          <UIcon name="i-ri-loader-4-line" class="animate-spin" />
           Getting your stream details…
         </div>
 
@@ -190,7 +190,7 @@ const copyToClipboard = async (text: string, label: string) => {
           color="error"
           variant="subtle"
           :title="ingressError"
-          icon="i-lucide-circle-alert"
+          icon="i-ri-error-warning-line"
         />
 
         <template v-else-if="ingressInfo">
@@ -204,7 +204,7 @@ const copyToClipboard = async (text: string, label: string) => {
               <template #trailing>
                 <UTooltip text="Copy">
                   <UButton
-                    icon="i-lucide-copy"
+                    icon="i-ri-file-copy-line"
                     color="neutral"
                     variant="link"
                     size="sm"
@@ -227,7 +227,7 @@ const copyToClipboard = async (text: string, label: string) => {
               <template #trailing>
                 <UTooltip :text="showStreamKey ? 'Hide' : 'Show'">
                   <UButton
-                    :icon="showStreamKey ? 'i-lucide-eye-off' : 'i-lucide-eye'"
+                    :icon="showStreamKey ? 'i-ri-eye-off-line' : 'i-ri-eye-line'"
                     color="neutral"
                     variant="link"
                     size="sm"
@@ -237,7 +237,7 @@ const copyToClipboard = async (text: string, label: string) => {
                 </UTooltip>
                 <UTooltip text="Copy">
                   <UButton
-                    icon="i-lucide-copy"
+                    icon="i-ri-file-copy-line"
                     color="neutral"
                     variant="link"
                     size="sm"

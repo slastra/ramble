@@ -18,7 +18,7 @@ const progress = reactive(new Map<File, number>())
 const failed = reactive(new Set<File>())
 
 function complain(title: string, description?: string) {
-  toast.add({ title, description, icon: 'i-lucide-circle-alert', color: 'error' })
+  toast.add({ title, description, icon: 'i-ri-error-warning-line', color: 'error' })
 }
 
 // Turn away files that can't be shared as they're added, not after a long upload
@@ -119,7 +119,7 @@ const canSend = computed(() => liveKitRoom.isConnected.value && !uploading.value
     <template #footer="{ open }">
       <UTooltip text="Attach files">
         <UButton
-          icon="i-lucide-paperclip"
+          icon="i-ri-attachment-2"
           color="neutral"
           variant="ghost"
           size="sm"
@@ -130,7 +130,7 @@ const canSend = computed(() => liveKitRoom.isConnected.value && !uploading.value
       </UTooltip>
       <UButton
         type="submit"
-        icon="i-lucide-arrow-up"
+        icon="i-ri-arrow-up-line"
         size="sm"
         aria-label="Send"
         :loading="uploading"
@@ -142,7 +142,7 @@ const canSend = computed(() => liveKitRoom.isConnected.value && !uploading.value
   <Teleport to="body">
     <div v-if="isOverDropZone" class="pointer-events-none fixed inset-3 z-50 grid place-items-center rounded-xl border-2 border-dashed border-primary bg-default/80">
       <p class="flex items-center gap-2 text-lg font-medium text-highlighted">
-        <UIcon name="i-lucide-paperclip" class="size-5 text-primary" />
+        <UIcon name="i-ri-attachment-2" class="size-5 text-primary" />
         Drop to attach to your message
       </p>
     </div>

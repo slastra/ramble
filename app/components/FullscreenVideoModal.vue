@@ -54,7 +54,7 @@ const button = 'bg-black/55 text-white hover:bg-black/75 backdrop-blur-sm'
               :portal="false"
             >
               <UButton
-                :icon="isFullscreen ? 'i-lucide-minimize' : 'i-lucide-maximize'"
+                :icon="isFullscreen ? 'i-ri-fullscreen-exit-line' : 'i-ri-fullscreen-line'"
                 color="neutral"
                 variant="ghost"
                 :class="button"
@@ -63,7 +63,7 @@ const button = 'bg-black/55 text-white hover:bg-black/75 backdrop-blur-sm'
               />
             </UTooltip>
             <UButton
-              icon="i-lucide-x"
+              icon="i-ri-close-line"
               color="neutral"
               variant="ghost"
               :class="button"

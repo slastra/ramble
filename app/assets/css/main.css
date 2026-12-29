@@ -1,27 +1,37 @@
 @import "tailwindcss" theme(static);
 @import "@nuxt/ui";
 
+/* Nuxt UI's "Iris" theme (ui.nuxt.com/theme); its other half is in app.config.ts */
 @theme static {
-  --font-sans: "Inter", sans-serif;
-  --font-serif: "Inter", sans-serif;
+  --font-sans: "Manrope", sans-serif;
+  --font-serif: "Manrope", sans-serif;
   --font-mono: "Geist Mono", monospace;
+}
 
-  /* Ramble's primary: a warm coral that reads on the stone neutrals in both modes */
-  --color-coral-50: oklch(97.4% 0.014 39);
-  --color-coral-100: oklch(94.2% 0.034 39);
-  --color-coral-200: oklch(88.5% 0.068 38);
-  --color-coral-300: oklch(80.6% 0.118 37);
-  --color-coral-400: oklch(72.4% 0.165 36);
-  --color-coral-500: oklch(66.2% 0.192 35);
-  --color-coral-600: oklch(59.1% 0.196 33);
-  --color-coral-700: oklch(50.4% 0.172 32);
-  --color-coral-800: oklch(42.6% 0.140 32);
-  --color-coral-900: oklch(37.2% 0.112 33);
-  --color-coral-950: oklch(25.4% 0.080 32);
+@layer base {
+  body {
+    letter-spacing: -0.01em;
+  }
 }
 
 :root {
+  --ui-radius: 0.5rem;
   --ui-container: var(--container-3xl);
+}
+
+:root, .light {
+  --ui-bg: var(--ui-color-neutral-50);
+  --ui-bg-muted: var(--ui-color-neutral-100);
+  --ui-text-inverted: var(--ui-color-neutral-50);
+}
+
+.dark {
+  --ui-text-highlighted: var(--ui-color-neutral-50);
+  --ui-bg-inverted: var(--ui-color-neutral-50);
+  --ui-border-inverted: var(--ui-color-neutral-50);
+  --ui-bg: var(--ui-color-neutral-900);
+  --ui-bg-muted: var(--ui-color-neutral-800);
+  --ui-text-inverted: var(--ui-color-neutral-900);
 }
 
 /* Better font rendering */
@@ -31,7 +41,7 @@ body {
   text-rendering: optimizeLegibility;
 }
 
-/* Optimize Inter for better number alignment */
+/* Better number alignment */
 .tabular-nums {
   font-feature-settings: 'tnum';
   font-variant-numeric: tabular-nums;

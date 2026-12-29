@@ -58,7 +58,7 @@ const toggleMute = () => {
       <!-- Mute / unmute toggle -->
       <UButton
         v-if="audioTrack"
-        :icon="isMuted ? 'i-lucide-volume-x' : 'i-lucide-volume-2'"
+        :icon="isMuted ? 'i-ri-volume-mute-line' : 'i-ri-volume-up-line'"
         :aria-label="isMuted ? 'Unmute' : 'Mute'"
         color="neutral"
         variant="solid"
@@ -75,7 +75,7 @@ const toggleMute = () => {
     >
       <div class="text-center space-y-4">
         <UIcon
-          name="i-lucide-video-off"
+          name="i-ri-video-off-line"
           class="text-neutral-600 h-24 w-24 mx-auto"
         />
         <h2 class="text-2xl font-medium text-white">

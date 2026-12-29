@@ -23,7 +23,7 @@ const soundEventLabels: Record<SoundEvent, string> = {
 
     <UAlert
       v-if="enabled && isSoundBlocked"
-      icon="i-lucide-volume-x"
+      icon="i-ri-volume-mute-line"
       color="warning"
       variant="subtle"
       title="Your browser is blocking sound"
@@ -58,7 +58,7 @@ const soundEventLabels: Record<SoundEvent, string> = {
             />
             <UTooltip text="Play">
               <UButton
-                icon="i-lucide-play"
+                icon="i-ri-play-line"
                 color="neutral"
                 variant="subtle"
                 :aria-label="`Play the ${label} sound`"
@@ -71,7 +71,7 @@ const soundEventLabels: Record<SoundEvent, string> = {
 
       <UButton
         label="Reset to defaults"
-        icon="i-lucide-rotate-ccw"
+        icon="i-ri-arrow-go-back-line"
         variant="ghost"
         color="neutral"
         size="sm"

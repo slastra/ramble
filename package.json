@@ -17,7 +17,7 @@
   "dependencies": {
     "@dicebear/core": "^11.2.1",
     "@dicebear/styles": "^11.2.1",
-    "@iconify-json/lucide": "^1.2.170",
+    "@iconify-json/ri": "^1.2.10",
     "@nuxt/content": "^3.17.1",
     "@nuxt/fonts": "^1.2.2",
     "@nuxt/ui": "4.13.3",

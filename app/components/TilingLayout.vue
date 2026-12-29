@@ -222,7 +222,7 @@ const animate = computed(() => resizing.value === null)
           >
             <UBadge
               label="Swap"
-              icon="i-lucide-arrow-left-right"
+              icon="i-ri-arrow-left-right-line"
               color="primary"
               variant="solid"
               size="lg"

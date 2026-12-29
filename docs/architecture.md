@@ -9,7 +9,8 @@ See `package.json` for exact versions.
 - **Framework**: Nuxt 4 + Vue 3 + TypeScript
 - **WebRTC**: LiveKit Client + Server SDK (SFU architecture)
 - **UI Library**: Nuxt UI v4
-- **Typography**: Nuxt Fonts (Google Fonts): Inter for UI, Geist Mono for code, Cherry Bomb One for branding
+- **Theme**: Nuxt UI's "Iris" preset (violet on mauve, outline buttons, Remix icons), split between `app/app.config.ts` and `app/assets/css/main.css`
+- **Typography**: Nuxt Fonts (Google Fonts): Manrope for UI, Geist Mono for code, Cherry Bomb One for branding
 - **Avatars**: DiceBear 11 (initial-face for people, bottts-neutral for bots)
 - **AI Provider**: OpenRouter (DeepSeek V4.1 Flash by default, any OpenRouter model per bot)
 - **Real-time**: LiveKit data channels for messaging

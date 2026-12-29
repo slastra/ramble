@@ -40,7 +40,7 @@ const label = computed(() => {
           :src="lead.avatar"
           :alt="lead.name"
           size="md"
-          :class="['shrink-0', lead.isBot && 'rounded-lg']"
+          :class="['shrink-0', lead.isBot && 'rounded-sm']"
         />
         <div
           :class="[

@@ -66,7 +66,7 @@ Ramble is built with Nuxt 4 and LiveKit. People join with just a name, talk over
 - **Video Quality Stats**: Real-time statistics overlay showing resolution, framerate, and bitrate
 - **Grouped Messages**: Runs from the same sender share one avatar and header (Nuxt UI `UChatMessage`)
 - **Jump to Latest**: Reading older messages keeps your place; new ones are counted on a "3 new" button instead of yanking the view
-- **Modern Typography**: Inter font family for clean, legible UI text; Geist Mono for code
+- **Modern Typography**: Manrope for clean, legible UI text; Geist Mono for code
 - **Persistent Identity**: Cookie-based reconnection within 30-second timeout, auto-filled username
 - **Device Preferences**: Remember camera, microphone, and speaker selections across sessions
 - **Sound Preferences**: Customizable notification sounds with persistent volume and event mapping

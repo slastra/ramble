@@ -94,7 +94,7 @@ export default defineNuxtConfig({
 
   fonts: {
     families: [
-      { name: 'Inter', provider: 'google' },
+      { name: 'Manrope', provider: 'google' },
       { name: 'Geist Mono', provider: 'google' },
       { name: 'Cherry Bomb One', provider: 'google' }
     ],

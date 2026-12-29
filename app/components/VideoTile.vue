@@ -119,7 +119,7 @@ const overlayButton = 'bg-black/55 text-white hover:bg-black/75 backdrop-blur-sm
       class="absolute inset-0 grid cursor-default place-items-center overflow-y-auto bg-black/80 p-4 text-center text-white"
     >
       <div v-if="isSwitching" class="flex items-center gap-2 text-sm">
-        <UIcon name="i-lucide-loader-circle" class="size-4 animate-spin" />
+        <UIcon name="i-ri-loader-4-line" class="size-4 animate-spin" />
         Changing video format…
       </div>
       <div v-else class="max-w-xs space-y-2">
@@ -134,8 +134,8 @@ const overlayButton = 'bg-black/55 text-white hover:bg-black/75 backdrop-blur-sm
 
     <!-- Who this is -->
     <div class="absolute bottom-2 left-2 flex max-w-[calc(100%-3rem)] items-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium" :class="overlayButton">
-      <UIcon v-if="kind === 'screen'" name="i-lucide-monitor" class="size-3.5 shrink-0" />
-      <UIcon v-else-if="!micOn" name="i-lucide-mic-off" class="size-3.5 shrink-0 text-error" />
+      <UIcon v-if="kind === 'screen'" name="i-ri-computer-line" class="size-3.5 shrink-0" />
+      <UIcon v-else-if="!micOn" name="i-ri-mic-off-line" class="size-3.5 shrink-0 text-error" />
       <span
         v-else
         ref="bars"
@@ -148,7 +148,7 @@ const overlayButton = 'bg-black/55 text-white hover:bg-black/75 backdrop-blur-sm
       </span>
       <span class="truncate">{{ label }}</span>
       <UTooltip v-if="poorConnection" text="Weak connection">
-        <UIcon name="i-lucide-wifi-off" class="size-3.5 shrink-0 text-warning" aria-label="Weak connection" />
+        <UIcon name="i-ri-wifi-off-line" class="size-3.5 shrink-0 text-warning" aria-label="Weak connection" />
       </UTooltip>
     </div>
 
@@ -159,7 +159,7 @@ const overlayButton = 'bg-black/55 text-white hover:bg-black/75 backdrop-blur-sm
     >
       <UTooltip v-if="!isMain" text="Make main">
         <UButton
-          icon="i-lucide-pin"
+          icon="i-ri-pushpin-line"
           size="xs"
           color="neutral"
           variant="ghost"
@@ -170,7 +170,7 @@ const overlayButton = 'bg-black/55 text-white hover:bg-black/75 backdrop-blur-sm
       </UTooltip>
       <UTooltip text="Full screen">
         <UButton
-          icon="i-lucide-maximize-2"
+          icon="i-ri-expand-diagonal-line"
           size="xs"
           color="neutral"
           variant="ghost"
